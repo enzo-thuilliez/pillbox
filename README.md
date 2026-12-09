@@ -10,13 +10,13 @@ copilot turns "Sam is sick until Thursday" into feasible options you pick with o
 ![Solver: OR-Tools CP-SAT](https://img.shields.io/badge/solver-OR--Tools%20CP--SAT-111?style=flat-square)
 ![Runs on: Cloudflare free tier](https://img.shields.io/badge/runs%20on-Cloudflare%20free%20tier-111?style=flat-square)
 
-[Why](#why) · [How it fits together](#how-it-fits-together) · [How it works](#how-it-works) · [Stack](#stack) · [Privacy](#privacy-by-design) · [Roadmap](ROADMAP.md)
+[Why](#why) · [How it fits together](#how-it-fits-together) · [How it works](#how-it-works) · [Stack](#stack) · [Privacy](#privacy-by-design) · [Roadmap](https://github.com/enzo-thuilliez/pillbox/milestones)
 
 </div>
 
 > **Status: M0, foundations.** Rewrite of a production prototype used daily by an independent
 > pharmacy in France. Docs, decisions and the issue → PR workflow are in place; code starts with
-> the monorepo scaffold. See [ROADMAP.md](ROADMAP.md).
+> the monorepo scaffold. See the [roadmap](https://github.com/enzo-thuilliez/pillbox/milestones).
 
 ## Why
 

@@ -1,7 +1,7 @@
 # Contributing to pillbox
 
 The flow is the same for humans and coding agents; [AGENTS.md](AGENTS.md) has the rules,
-[DECISIONS.md](DECISIONS.md) the ADRs, [ROADMAP.md](ROADMAP.md) the plan.
+[DECISIONS.md](DECISIONS.md) the ADRs, [milestones](https://github.com/enzo-thuilliez/pillbox/milestones) the plan.
 
 1. **Pick or open an issue** (feature, bug or task form). It carries one `type:*`, one or
    more `area:*`, one `priority:*` label and the milestone of its roadmap step.

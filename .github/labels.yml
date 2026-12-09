@@ -8,7 +8,7 @@
   description: "GitHub Actions, Dependabot, hooks"
 - name: "area:docs"
   color: "0e8a16"
-  description: "README, AGENTS, DECISIONS, ROADMAP"
+  description: "README, AGENTS, DECISIONS"
 - name: "area:evals"
   color: "0e8a16"
   description: "LLM and solver evaluation"

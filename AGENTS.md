@@ -70,6 +70,11 @@ docs/             architecture, privacy, runbooks
 - **Before opening a PR**: run lint, typecheck and tests for every package you touched.
 - **GitHub**: use `gh` (or `gh api` for REST) for issues and PRs. Releases are off until #17.
 
+## Skills
+
+Project skills live in `.agents/skills/` (shared with Codex, Cursor, Copilot);
+`.claude/skills` is a symlink to it: add skills there, never replace the link.
+
 ## Code intelligence
 
 There is no code to index yet. Once the monorepo scaffold (#3) lands, index the repo with

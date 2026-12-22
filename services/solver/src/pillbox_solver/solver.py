@@ -188,6 +188,8 @@ class _WeekModel:
                 over = self.model.new_int_var(0, len(works), "")
                 self.model.add(over >= sum(works.values()) - hours_to_slots(rule.hours))
                 return [over]
+            case MustBePresent() if day in self.employees[rule.employee_id].absent_days:
+                return []  # an absence wins
             case MustBePresent():
                 wanted = [var for slot, var in works.items() if in_moment(slot, rule.moment)]
                 return [1 - self._any(wanted)]

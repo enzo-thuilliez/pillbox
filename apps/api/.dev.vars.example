@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local development: Cloudflare Access does not run in front of localhost.
+AUTH=none

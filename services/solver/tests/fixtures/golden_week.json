@@ -1,0 +1,451 @@
+{
+  "week": "A",
+  "employees": [
+    {
+      "id": "E1",
+      "role": "pharmacist",
+      "contract_hours": 35
+    },
+    {
+      "id": "E2",
+      "role": "pharmacist",
+      "contract_hours": 28
+    },
+    {
+      "id": "E3",
+      "role": "pharmacist",
+      "contract_hours": 21
+    },
+    {
+      "id": "E4",
+      "role": "technician",
+      "contract_hours": 35
+    },
+    {
+      "id": "E5",
+      "role": "technician",
+      "contract_hours": 35
+    },
+    {
+      "id": "E6",
+      "role": "technician",
+      "contract_hours": 30
+    },
+    {
+      "id": "E7",
+      "role": "technician",
+      "contract_hours": 24.5
+    },
+    {
+      "id": "E8",
+      "role": "student",
+      "contract_hours": 8
+    }
+  ],
+  "rules": [
+    {
+      "id": "R1",
+      "employee_id": "E2",
+      "type": "day_off",
+      "priority": "mandatory",
+      "days": ["wednesday"]
+    },
+    {
+      "id": "R2",
+      "employee_id": "E4",
+      "type": "not_after",
+      "time": "18:00",
+      "priority": "high"
+    },
+    {
+      "id": "R3",
+      "employee_id": "E6",
+      "type": "not_before",
+      "time": "09:00",
+      "priority": "medium",
+      "days": ["monday", "friday"]
+    },
+    {
+      "id": "R4",
+      "employee_id": "E8",
+      "type": "unavailable",
+      "moment": "all_day",
+      "priority": "mandatory",
+      "days": ["monday", "tuesday", "thursday", "friday"]
+    },
+    {
+      "id": "R5",
+      "employee_id": "E1",
+      "type": "max_daily_hours",
+      "hours": 9,
+      "priority": "medium"
+    },
+    {
+      "id": "R6",
+      "employee_id": "E3",
+      "type": "must_be_present",
+      "moment": "morning",
+      "priority": "low",
+      "days": ["saturday"]
+    },
+    {
+      "id": "R7",
+      "employee_id": "E5",
+      "type": "day_off",
+      "priority": "high",
+      "days": ["saturday"],
+      "week": "B"
+    }
+  ],
+  "reference": {
+    "E1": {
+      "monday": [
+        {
+          "start": "08:30",
+          "end": "12:30"
+        },
+        {
+          "start": "14:00",
+          "end": "18:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "start": "09:30",
+          "end": "15:00"
+        },
+        {
+          "start": "16:00",
+          "end": "19:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "start": "13:30",
+          "end": "18:00"
+        }
+      ],
+      "thursday": [
+        {
+          "start": "12:00",
+          "end": "14:00"
+        },
+        {
+          "start": "15:00",
+          "end": "19:30"
+        }
+      ],
+      "friday": [
+        {
+          "start": "08:30",
+          "end": "11:00"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00"
+        }
+      ],
+      "saturday": []
+    },
+    "E2": {
+      "monday": [
+        {
+          "start": "10:00",
+          "end": "14:00"
+        },
+        {
+          "start": "15:30",
+          "end": "19:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "start": "08:30",
+          "end": "13:30"
+        },
+        {
+          "start": "15:00",
+          "end": "18:30"
+        }
+      ],
+      "wednesday": [],
+      "thursday": [
+        {
+          "start": "08:30",
+          "end": "13:00"
+        },
+        {
+          "start": "14:00",
+          "end": "16:00"
+        }
+      ],
+      "friday": [
+        {
+          "start": "11:00",
+          "end": "14:00"
+        },
+        {
+          "start": "17:30",
+          "end": "19:30"
+        }
+      ],
+      "saturday": []
+    },
+    "E3": {
+      "monday": [],
+      "tuesday": [
+        {
+          "start": "10:00",
+          "end": "13:30"
+        },
+        {
+          "start": "16:00",
+          "end": "18:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "start": "08:30",
+          "end": "13:30"
+        },
+        {
+          "start": "17:30",
+          "end": "19:30"
+        }
+      ],
+      "thursday": [],
+      "friday": [],
+      "saturday": [
+        {
+          "start": "09:00",
+          "end": "13:00"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00"
+        }
+      ]
+    },
+    "E4": {
+      "monday": [
+        {
+          "start": "08:30",
+          "end": "13:30"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "start": "08:30",
+          "end": "13:30"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "start": "08:30",
+          "end": "10:30"
+        },
+        {
+          "start": "11:30",
+          "end": "16:00"
+        }
+      ],
+      "thursday": [
+        {
+          "start": "08:30",
+          "end": "11:30"
+        },
+        {
+          "start": "13:00",
+          "end": "15:00"
+        }
+      ],
+      "friday": [
+        {
+          "start": "08:30",
+          "end": "10:30"
+        },
+        {
+          "start": "11:00",
+          "end": "14:30"
+        }
+      ],
+      "saturday": []
+    },
+    "E5": {
+      "monday": [
+        {
+          "start": "10:00",
+          "end": "12:30"
+        },
+        {
+          "start": "16:00",
+          "end": "19:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "start": "10:00",
+          "end": "13:30"
+        },
+        {
+          "start": "14:30",
+          "end": "18:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "start": "09:30",
+          "end": "11:30"
+        },
+        {
+          "start": "15:00",
+          "end": "19:30"
+        }
+      ],
+      "thursday": [
+        {
+          "start": "11:30",
+          "end": "13:30"
+        },
+        {
+          "start": "16:30",
+          "end": "19:30"
+        }
+      ],
+      "friday": [
+        {
+          "start": "08:30",
+          "end": "13:30"
+        },
+        {
+          "start": "14:00",
+          "end": "19:00"
+        }
+      ],
+      "saturday": []
+    },
+    "E6": {
+      "monday": [
+        {
+          "start": "10:00",
+          "end": "14:00"
+        },
+        {
+          "start": "15:30",
+          "end": "18:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "start": "08:30",
+          "end": "14:30"
+        },
+        {
+          "start": "16:00",
+          "end": "19:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "start": "08:30",
+          "end": "13:30"
+        },
+        {
+          "start": "17:30",
+          "end": "19:30"
+        }
+      ],
+      "thursday": [
+        {
+          "start": "14:30",
+          "end": "16:30"
+        },
+        {
+          "start": "17:30",
+          "end": "19:30"
+        }
+      ],
+      "friday": [
+        {
+          "start": "17:00",
+          "end": "19:30"
+        }
+      ],
+      "saturday": []
+    },
+    "E7": {
+      "monday": [
+        {
+          "start": "08:30",
+          "end": "12:30"
+        },
+        {
+          "start": "16:00",
+          "end": "19:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "start": "10:00",
+          "end": "13:30"
+        },
+        {
+          "start": "16:00",
+          "end": "19:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "start": "16:30",
+          "end": "18:30"
+        }
+      ],
+      "thursday": [
+        {
+          "start": "08:30",
+          "end": "10:30"
+        },
+        {
+          "start": "17:30",
+          "end": "19:30"
+        }
+      ],
+      "friday": [
+        {
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "start": "17:30",
+          "end": "19:30"
+        }
+      ],
+      "saturday": []
+    },
+    "E8": {
+      "monday": [],
+      "tuesday": [],
+      "wednesday": [],
+      "thursday": [],
+      "friday": [],
+      "saturday": [
+        {
+          "start": "09:00",
+          "end": "13:00"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00"
+        }
+      ]
+    }
+  }
+}

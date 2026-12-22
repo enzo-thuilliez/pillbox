@@ -13,16 +13,57 @@ concurrency:
   cancel-in-progress: true
 
 # Every action is pinned to a commit SHA, with its tag in a comment; Dependabot bumps both.
-# Package jobs (TS lint/typecheck/test, Python ruff/mypy/pytest) arrive with #3 and #4 and
-# are added to ci-pass's needs (with the results check), so branch protection never changes.
+# New package jobs go in ci-pass's needs, so branch protection never changes.
 
 jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint:ts
+      - run: npm run typecheck:ts
+      - run: npm run test:ts
+      - run: npm run build
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      UV_LOCKED: "1" # fail when uv.lock is out of date
+    defaults:
+      run:
+        working-directory: services/solver
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: services/solver
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
   # The one check branch protection requires: green only if every job it needs is.
-  # No package jobs exist yet, so it is a placeholder that passes until #3 and #4 add them.
   ci-pass:
     name: ci-pass
     if: always()
+    needs: [typescript, python]
     runs-on: ubuntu-latest
     steps:
-      - name: Placeholder until package jobs land
-        run: echo "no jobs to check yet"
+      - name: Every job must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "job results: $RESULTS"; exit 1; }
+          done

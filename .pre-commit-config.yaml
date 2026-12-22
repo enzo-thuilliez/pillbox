@@ -1,5 +1,5 @@
 # `pre-commit install` sets up both the pre-commit and the commit-msg stages.
-# Package hooks (Biome/ESLint, ruff) arrive with the monorepo scaffold (#3).
+# Package hooks run the npm scripts, so versions live only in the lockfiles.
 default_install_hook_types: [pre-commit, commit-msg]
 
 repos:
@@ -31,3 +31,17 @@ repos:
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
+  - repo: local
+    hooks:
+      - id: lint-ts
+        name: biome
+        entry: npm run lint:ts
+        language: system
+        types_or: [javascript, jsx, ts, tsx, json, css, html]
+        pass_filenames: false
+      - id: lint-py
+        name: ruff
+        entry: npm run lint:py
+        language: system
+        types: [python]
+        pass_filenames: false

@@ -1,4 +1,3 @@
-# npm and uv entries arrive with the monorepo scaffold (#3).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,3 +10,27 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["type:deps", "area:web", "area:api", "area:schema"]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: uv
+    directory: /services/solver
+    schedule:
+      interval: weekly
+    labels: ["type:deps", "area:solver"]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]

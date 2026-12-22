@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { requireAccess } from "./auth";
 import type { AppEnv } from "./env";
 import { keyOf, resourceRoutes } from "./resource";
+import { schedule } from "./schedule";
 
 const employees = resourceRoutes({
   table: "employees",
@@ -45,7 +46,8 @@ const app = new Hono<AppEnv>()
   .use(requireAccess)
   .route("/employees", employees)
   .route("/rules", rules)
-  .route("/absences", absences);
+  .route("/absences", absences)
+  .route("/schedule", schedule);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

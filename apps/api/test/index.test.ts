@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import type { Absence, Employee, Rule } from "@pillbox/schema";
+import type { Absence, Employee, Rule, Schedule } from "@pillbox/schema";
 import { expect, test } from "vitest";
 import app from "../src/index";
 
@@ -99,4 +99,30 @@ test("invalid input is refused", async () => {
   });
   expect(unknown.status).toBe(400);
   expect(await unknown.json()).toEqual({ error: "unknown_employee" });
+});
+
+test("a day of the schedule is replaced as a whole", async () => {
+  const { id } = await create<Employee>("/employees", sam);
+  const full = [
+    { start: "08:30", end: "12:30" },
+    { start: "14:00", end: "18:00" },
+  ];
+  expect((await call("PUT", `/schedule/A/${id}/monday`, full)).status).toBe(200);
+  const read = async () => (await call("GET", "/schedule")).json<Schedule>();
+  expect((await read()).A[id]).toEqual({ monday: full });
+  expect((await read()).B[id]).toBeUndefined();
+
+  await call("PUT", `/schedule/A/${id}/monday`, full.slice(1));
+  expect((await read()).A[id]).toEqual({ monday: full.slice(1) });
+  await call("PUT", `/schedule/A/${id}/monday`, []);
+  expect((await read()).A[id]).toBeUndefined();
+});
+
+test("an invalid day of the schedule is refused", async () => {
+  const shift = { start: "08:30", end: "12:30" };
+  const status = async (path: string, body: unknown) => (await call("PUT", path, body)).status;
+  expect(await status("/schedule/C/E1/monday", [shift])).toBe(400);
+  expect(await status("/schedule/A/E1/sunday", [shift])).toBe(400);
+  expect(await status("/schedule/A/E1/monday", [shift, shift])).toBe(400);
+  expect(await status("/schedule/A/E9999/monday", [shift])).toBe(400);
 });

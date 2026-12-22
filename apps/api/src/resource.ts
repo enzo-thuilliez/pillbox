@@ -1,7 +1,7 @@
-import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
 import type { z } from "zod";
 import type { AppEnv } from "./env";
+import { validate } from "./validate";
 
 type Column = string | number;
 type Row = Record<string, unknown> & { id: number };
@@ -26,11 +26,7 @@ export function resourceRoutes<Schema extends z.ZodType>(resource: Resource<Sche
   const path = `/:id{${prefix}[0-9]+}` as "/:id";
   const present = (row: Row) => ({ id: `${prefix}${row.id}`, ...(fromRow(row) as object) });
 
-  const body = zValidator("json", input, (result, c) => {
-    if (result.success) return;
-    const issues = result.error.issues.map(({ path, message }) => ({ path, message }));
-    return c.json({ error: "invalid", issues }, 400);
-  });
+  const body = validate("json", input);
 
   return new Hono<AppEnv>()
     .get("/", async (c) => {

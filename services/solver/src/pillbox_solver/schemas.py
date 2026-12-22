@@ -1,5 +1,8 @@
 """Request and response of POST /solve.
 
+They mirror packages/schema/src/solver.ts, the source of truth (ADR-004); tests/test_contract.py
+fails when the two differ.
+
 Unknown fields are rejected and IDs must look like `E3`, so a name or a free-text note cannot
 reach the solver by mistake (ADR-007).
 """
@@ -37,7 +40,12 @@ class Moment(StrEnum):
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        # The response always has every field: say so in the JSON Schema.
+        json_schema_serialization_defaults_required=True,
+    )
 
 
 class Shift(_Model):

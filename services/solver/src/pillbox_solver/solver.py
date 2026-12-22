@@ -1,0 +1,303 @@
+"""The CP-SAT model: one week, one schedule.
+
+Hard constraints always hold. The objective stays close to the reference schedule and meets
+as many preferences as possible, weighted by priority.
+"""
+
+from collections.abc import Iterable
+
+from ortools.sat.python import cp_model
+
+from pillbox_solver.calendar import (
+    NOON_CLOSURE,
+    SLOT_MINUTES,
+    Day,
+    hours_to_slots,
+    open_slots,
+    to_minutes,
+    to_time,
+)
+from pillbox_solver.rules import (
+    PRIORITY_WEIGHTS,
+    applies,
+    blocks,
+    explain_unmet,
+    in_moment,
+    is_covered,
+    slots_to_work,
+)
+from pillbox_solver.schemas import (
+    Employee,
+    MaxDailyHours,
+    MustBePresent,
+    Priority,
+    Role,
+    Rule,
+    Shift,
+    SolveRequest,
+    SolveResponse,
+    Status,
+    UnmetPreference,
+)
+
+SHIFTS_PER_DAY = (0, 1)
+MIN_SHIFT_SLOTS = hours_to_slots(2)
+MAX_SHIFT_SLOTS = hours_to_slots(6.5)
+
+STABILITY_WEIGHT = 100
+THREE_AT_OPENING_WEIGHT = 5
+PEAK_WEIGHT = 1
+MEETING_WEIGHT = 10
+REST_WEIGHT = 20
+
+WEEKDAYS = [day for day in Day if day is not Day.SATURDAY]
+CLOSING_FROM = to_minutes("19:00")
+THREE_PEOPLE_SLOTS = (to_minutes("08:30"), to_minutes("13:00"))
+MEETING_SLOTS = (to_minutes("12:30"), to_minutes("13:00"))
+PEAK_DAYS = (Day.MONDAY, Day.TUESDAY)
+PEAKS = ((to_minutes("10:00"), to_minutes("12:30")), (to_minutes("16:00"), to_minutes("18:30")))
+
+_STATUSES = {
+    cp_model.OPTIMAL: Status.OPTIMAL,
+    cp_model.FEASIBLE: Status.FEASIBLE,
+    cp_model.INFEASIBLE: Status.INFEASIBLE,
+    cp_model.UNKNOWN: Status.TIMEOUT,
+}
+
+
+def solve(request: SolveRequest, time_limit: float = 25) -> SolveResponse:
+    return _WeekModel(request).solve(time_limit)
+
+
+class _WeekModel:
+    def __init__(self, request: SolveRequest) -> None:
+        self.request = request
+        self.employees = {employee.id: employee for employee in request.employees}
+        self.model = cp_model.CpModel()
+        self.cost: list[cp_model.LinearExprT] = []
+        self.present: dict[tuple[str, Day, int], cp_model.IntVar] = {}
+        self.starts: dict[tuple[str, Day, int], cp_model.IntVar] = {}
+        self.ends: dict[tuple[str, Day, int], cp_model.IntVar] = {}
+        self.works: dict[tuple[str, Day, int], cp_model.IntVar] = {}
+        self.changes: list[cp_model.LinearExprT] = []
+        # Per preference and day, the terms that add up to its violation.
+        self.unmet: dict[str, dict[Day, list[cp_model.LinearExprT]]] = {}
+
+        for employee in request.employees:
+            for day in Day:
+                self._add_shifts(employee, day)
+            self._add_contract_hours(employee)
+        self._add_coverage()
+        for rule in request.rules:
+            self._add_rule(rule)
+        self._add_team_preferences()
+        self._add_stability()
+        self.model.minimize(sum(self.cost))
+
+    # Hard constraints
+
+    def _add_shifts(self, employee: Employee, day: Day) -> None:
+        """Up to two shifts a day, with a break in between, tied to one boolean per slot."""
+        model, slots = self.model, open_slots(day)
+        for k in SHIFTS_PER_DAY:
+            key = (employee.id, day, k)
+            present = self.present[key] = model.new_bool_var("")
+            start = self.starts[key] = model.new_int_var(0, len(slots), "")
+            end = self.ends[key] = model.new_int_var(0, len(slots), "")
+            model.add(end - start >= MIN_SHIFT_SLOTS).only_enforce_if(present)
+            model.add(end - start <= MAX_SHIFT_SLOTS).only_enforce_if(present)
+            model.add(start == 0).only_enforce_if(~present)
+            model.add(end == 0).only_enforce_if(~present)
+            if day in employee.absent_days:
+                model.add(present == 0)
+            if day is Day.SATURDAY:
+                # No shift spans the 13:00-14:00 closure.
+                closure = sum(slot < NOON_CLOSURE for slot in slots)
+                morning = model.new_bool_var("")
+                model.add(end <= closure).only_enforce_if(morning)
+                model.add(start >= closure).only_enforce_if(~morning)
+
+        first, second = ((employee.id, day, k) for k in SHIFTS_PER_DAY)
+        model.add_implication(self.present[second], self.present[first])
+        # On Saturday the closure is the break: the slots around it are adjacent.
+        gap = 0 if day is Day.SATURDAY else 1
+        model.add(self.starts[second] >= self.ends[first] + gap).only_enforce_if(
+            self.present[second]
+        )
+
+        for index, slot in enumerate(slots):
+            in_shift = [self._shift_covers((employee.id, day, k), index) for k in SHIFTS_PER_DAY]
+            works = self.works[employee.id, day, slot] = model.new_bool_var("")
+            model.add_max_equality(works, in_shift)
+
+    def _shift_covers(self, shift: tuple[str, Day, int], index: int) -> cp_model.IntVar:
+        model = self.model
+        started, not_ended, covers = (model.new_bool_var("") for _ in range(3))
+        model.add(self.starts[shift] <= index).only_enforce_if(started)
+        model.add(self.starts[shift] > index).only_enforce_if(~started)
+        model.add(self.ends[shift] > index).only_enforce_if(not_ended)
+        model.add(self.ends[shift] <= index).only_enforce_if(~not_ended)
+        conditions = [self.present[shift], started, not_ended]
+        model.add_bool_and(conditions).only_enforce_if(covers)
+        model.add_bool_or([~condition for condition in conditions]).only_enforce_if(~covers)
+        return covers
+
+    def _add_contract_hours(self, employee: Employee) -> None:
+        worked = sum(self.works[employee.id, day, slot] for day in Day for slot in open_slots(day))
+        self.model.add(worked == slots_to_work(employee, self.request.reference))
+
+    def _add_coverage(self) -> None:
+        pharmacists = [e.id for e in self.request.employees if e.role is Role.PHARMACIST]
+        for day in Day:
+            for slot in open_slots(day):
+                on_site = self._headcount(self.employees, day, slot)
+                if day is not Day.SATURDAY and slot >= CLOSING_FROM:
+                    self.model.add(on_site >= 3)
+                # During the team meeting everyone is on site but not at the counter.
+                if (
+                    self.request.team_preferences.tuesday_meeting
+                    and day is Day.TUESDAY
+                    and slot in MEETING_SLOTS
+                ):
+                    continue
+                self.model.add(on_site >= 2)
+                self.model.add(self._headcount(pharmacists, day, slot) >= 1)
+
+    def _headcount(self, employee_ids: Iterable[str], day: Day, slot: int) -> cp_model.LinearExprT:
+        return cp_model.LinearExpr.sum([self.works[e, day, slot] for e in employee_ids])
+
+    # Individual rules, hard when mandatory
+
+    def _add_rule(self, rule: Rule) -> None:
+        by_day = {
+            day: self._violation(rule, day) for day in Day if applies(rule, self.request.week, day)
+        }
+        terms = [term for day_terms in by_day.values() for term in day_terms]
+        if rule.priority is Priority.MANDATORY:
+            for term in terms:
+                self.model.add(term == 0)
+        else:
+            self.unmet[rule.id] = by_day
+            self.cost += [PRIORITY_WEIGHTS[rule.priority] * term for term in terms]
+
+    def _violation(self, rule: Rule, day: Day) -> list[cp_model.LinearExprT]:
+        """Terms that are all zero exactly when the rule is met that day."""
+        works = {slot: self.works[rule.employee_id, day, slot] for slot in open_slots(day)}
+        match rule:
+            case MaxDailyHours():
+                over = self.model.new_int_var(0, len(works), "")
+                self.model.add(over >= sum(works.values()) - hours_to_slots(rule.hours))
+                return [over]
+            case MustBePresent():
+                wanted = [var for slot, var in works.items() if in_moment(slot, rule.moment)]
+                return [1 - self._any(wanted)]
+            case _:
+                return [var for slot, var in works.items() if blocks(rule, slot)]
+
+    def _any(self, variables: list[cp_model.IntVar]) -> cp_model.IntVar:
+        result = self.model.new_bool_var("")
+        self.model.add_max_equality(result, variables)
+        return result
+
+    # Soft objective
+
+    def _add_team_preferences(self) -> None:
+        model, wanted = self.model, self.request.team_preferences
+        if wanted.three_at_opening:
+            for day in WEEKDAYS:
+                for slot in THREE_PEOPLE_SLOTS:
+                    three = model.new_bool_var("")
+                    model.add(self._headcount(self.employees, day, slot) >= 3).only_enforce_if(
+                        three
+                    )
+                    self.cost.append(-THREE_AT_OPENING_WEIGHT * three)
+        if wanted.peaks:
+            self.cost += [
+                -PEAK_WEIGHT * self.works[employee, day, slot]
+                for employee in self.employees
+                for day in PEAK_DAYS
+                for slot in open_slots(day)
+                if any(start <= slot < end for start, end in PEAKS)
+            ]
+        for employee in self.employees:
+            if wanted.tuesday_meeting:
+                attends = model.new_bool_var("")
+                for slot in MEETING_SLOTS:
+                    model.add_implication(attends, self.works[employee, Day.TUESDAY, slot])
+                self.cost.append(-MEETING_WEIGHT * attends)
+            if wanted.consecutive_rest:
+                saturday, monday = (
+                    self._any([self.works[employee, day, slot] for slot in open_slots(day)])
+                    for day in (Day.SATURDAY, Day.MONDAY)
+                )
+                both = model.new_bool_var("")
+                model.add(both >= saturday + monday - 1)
+                self.cost.append(REST_WEIGHT * both)
+
+    def _add_stability(self) -> None:
+        for employee in self.request.employees:
+            planned = self.request.reference.get(employee.id, {})
+            for day in Day:
+                if day in employee.absent_days:
+                    continue
+                for slot in open_slots(day):
+                    works = self.works[employee.id, day, slot]
+                    was_planned = is_covered(planned.get(day, []), slot)
+                    self.changes.append(1 - works if was_planned else works)
+        self.cost += [STABILITY_WEIGHT * change for change in self.changes]
+
+    # Solution
+
+    def solve(self, time_limit: float) -> SolveResponse:
+        solver = cp_model.CpSolver()
+        solver.parameters.max_time_in_seconds = time_limit
+        solver.parameters.num_workers = 4
+        code = solver.solve(self.model)
+        if code not in _STATUSES:
+            raise RuntimeError(f"CP-SAT refused the model: {solver.status_name(code)}")
+        status = _STATUSES[code]
+        if status in (Status.INFEASIBLE, Status.TIMEOUT):
+            return SolveResponse(status=status)
+
+        unmet = [self._report(solver, rule) for rule in self.request.rules if rule.id in self.unmet]
+        return SolveResponse(
+            status=status,
+            schedule={
+                employee: {day: self._shifts(solver, employee, day) for day in Day}
+                for employee in self.employees
+            },
+            met_preferences=[item.rule_id for item in unmet if item.amount == 0],
+            unmet_preferences=[item for item in unmet if item.amount > 0],
+            changed_slots=sum(solver.value(change) for change in self.changes),
+        )
+
+    def _shifts(self, solver: cp_model.CpSolver, employee: str, day: Day) -> list[Shift]:
+        slots = open_slots(day)
+        shifts = []
+        for k in SHIFTS_PER_DAY:
+            key = (employee, day, k)
+            if solver.value(self.present[key]):
+                first = slots[solver.value(self.starts[key])]
+                last = slots[solver.value(self.ends[key]) - 1]
+                shifts.append(Shift(start=to_time(first), end=to_time(last + SLOT_MINUTES)))
+        return shifts
+
+    def _report(self, solver: cp_model.CpSolver, rule: Rule) -> UnmetPreference:
+        amounts = {
+            day: sum(solver.value(term) for term in terms)
+            for day, terms in self.unmet[rule.id].items()
+        }
+        reason, overridden_by = explain_unmet(
+            rule,
+            self.employees[rule.employee_id],
+            self.request.rules,
+            self.request.week,
+            self.request.reference,
+        )
+        return UnmetPreference(
+            rule_id=rule.id,
+            days=[day for day, amount in amounts.items() if amount],
+            amount=sum(amounts.values()),
+            reason=reason,
+            overridden_by=overridden_by,
+        )

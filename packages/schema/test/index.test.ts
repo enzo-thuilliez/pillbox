@@ -1,7 +1,27 @@
 import { expect, test } from "vitest";
-import { weekSchema } from "../src/index";
+import { absenceInputSchema, employeeInputSchema, ruleInputSchema } from "../src/index";
 
-test("a week is A or B", () => {
-  expect(weekSchema.parse("A")).toBe("A");
-  expect(weekSchema.safeParse("C").success).toBe(false);
+const rule = { employee_id: "E1", priority: "high", days: [], week: null, active: true };
+
+test("each rule type requires its own parameter", () => {
+  expect(ruleInputSchema.safeParse({ ...rule, type: "day_off" }).success).toBe(true);
+  expect(ruleInputSchema.safeParse({ ...rule, type: "not_after" }).success).toBe(false);
+  expect(ruleInputSchema.safeParse({ ...rule, type: "not_after", time: "18:00" }).success).toBe(
+    true,
+  );
+  expect(ruleInputSchema.safeParse({ ...rule, type: "not_after", time: "18:15" }).success).toBe(
+    false,
+  );
+});
+
+test("an absence cannot end before it starts", () => {
+  const absence = { employee_id: "E1", type: "sick", start_date: "2026-03-02" };
+  expect(absenceInputSchema.safeParse({ ...absence, end_date: "2026-03-02" }).success).toBe(true);
+  expect(absenceInputSchema.safeParse({ ...absence, end_date: "2026-03-01" }).success).toBe(false);
+});
+
+test("contract hours are on the half-hour grid", () => {
+  const sam = { name: "Sam", role: "technician", hours_b: 35, active: true, notes: "" };
+  expect(employeeInputSchema.safeParse({ ...sam, hours_a: 34.5 }).success).toBe(true);
+  expect(employeeInputSchema.safeParse({ ...sam, hours_a: 34.2 }).success).toBe(false);
 });

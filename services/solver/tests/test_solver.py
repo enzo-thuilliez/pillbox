@@ -28,12 +28,12 @@ def changed(**changes: Any) -> SolveRequest:
     return SolveRequest.model_validate(GOLDEN.model_dump() | changes)
 
 
-def with_absence(employee_id: str, *days: Day) -> SolveRequest:
+def with_absence(employee_id: str, *days: Day, **changes: Any) -> SolveRequest:
     employees = [employee.model_dump() for employee in GOLDEN.employees]
     for employee in employees:
         if employee["id"] == employee_id:
             employee["absent_days"] = days
-    return changed(employees=employees)
+    return changed(employees=employees, **changes)
 
 
 def with_rule(**rule: Any) -> SolveRequest:
@@ -92,6 +92,17 @@ def test_a_mandatory_rule_is_enforced() -> None:
     schedule = schedule_of(solve(request))
     assert_hard_constraints(request, schedule)
     assert all(to_minutes(s.end) <= to_minutes("18:00") for s in schedule["E5"][Day.FRIDAY])
+
+
+@pytest.mark.parametrize("priority", ["mandatory", "high"])
+def test_an_absence_overrides_a_must_be_present_rule(priority: str) -> None:
+    rule = {"id": "R99", "employee_id": "E1", "type": "must_be_present", "priority": priority}
+    request = with_absence("E1", Day.MONDAY, rules=[{**rule, "days": ["monday", "tuesday"]}])
+    response = solve(request)
+    schedule = schedule_of(response)
+    assert_hard_constraints(request, schedule)
+    assert schedule["E1"][Day.TUESDAY]  # the rule still holds on the other day
+    assert response.unmet_preferences == []
 
 
 def test_an_impossible_problem_is_infeasible() -> None:

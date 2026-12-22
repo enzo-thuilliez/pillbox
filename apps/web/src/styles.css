@@ -1,0 +1,262 @@
+:root {
+  --green: #1b7a43;
+  --green-deep: #12603a;
+  --green-soft: #e4f1e8;
+  --line: #d8e6dc;
+  --ink: #23342b;
+  --muted: #5b6f64;
+  --alert: #a33a12;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: #f4f9f5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+h1 {
+  margin: 0 auto 0 0;
+  font-size: 1.6rem;
+  color: var(--green-deep);
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--green);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+button.primary {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+[role="alert"] {
+  color: var(--alert);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.weeks {
+  display: flex;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.weeks label {
+  padding: 0.35rem 0.9rem;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.weeks input {
+  position: absolute;
+  opacity: 0;
+}
+
+.weeks label:has(:checked) {
+  color: #fff;
+  background: var(--green);
+}
+
+.weeks label:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+table {
+  width: 100%;
+  /* Not `collapse`: collapsed borders scroll away from the sticky column. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+}
+
+thead th {
+  padding: 0.6rem 0.25rem 0.4rem;
+  color: #fff;
+  background: var(--green);
+}
+
+tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+
+tbody th {
+  position: sticky;
+  left: 0;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  background: #fff;
+}
+
+td {
+  padding: 0;
+  border-left: 1px solid var(--line);
+}
+
+.halves,
+.day {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.halves {
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.day {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 11rem;
+  min-height: 3.2rem;
+  align-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+.day:hover {
+  background: #f4f9f5;
+}
+
+.shift {
+  padding: 0.3rem 0.1rem;
+  border-radius: 6px;
+  color: var(--green-deep);
+  background: var(--green-soft);
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.role {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.role.pharmacist {
+  color: var(--green);
+}
+
+.total {
+  padding: 0 0.75rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.total small {
+  display: block;
+  font-weight: 500;
+}
+
+.off-contract {
+  color: var(--alert);
+}
+
+dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(18 40 28 / 45%);
+}
+
+dialog h2 {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+}
+
+dialog fieldset {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.time {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.remove {
+  margin-left: auto;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}

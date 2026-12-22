@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { absenceInputSchema, employeeInputSchema, ruleInputSchema } from "../src/index";
+import {
+  absenceInputSchema,
+  dayShiftsSchema,
+  employeeInputSchema,
+  ruleInputSchema,
+} from "../src/index";
 
 const rule = { employee_id: "E1", priority: "high", days: [], week: null, active: true };
 
@@ -24,4 +29,15 @@ test("contract hours are on the half-hour grid", () => {
   const sam = { name: "Sam", role: "technician", hours_b: 35, active: true, notes: "" };
   expect(employeeInputSchema.safeParse({ ...sam, hours_a: 34.5 }).success).toBe(true);
   expect(employeeInputSchema.safeParse({ ...sam, hours_a: 34.2 }).success).toBe(false);
+});
+
+test("a day has at most two shifts, in order, with a break", () => {
+  const valid = (...shifts: [string, string][]) =>
+    dayShiftsSchema.safeParse(shifts.map(([start, end]) => ({ start, end }))).success;
+  expect(valid()).toBe(true);
+  expect(valid(["08:30", "12:30"], ["14:00", "18:00"])).toBe(true);
+  expect(valid(["14:00", "18:00"], ["08:30", "12:30"])).toBe(false);
+  expect(valid(["08:30", "12:30"], ["12:30", "18:00"])).toBe(false);
+  expect(valid(["12:30", "08:30"])).toBe(false);
+  expect(valid(["08:30", "10:30"], ["11:00", "13:00"], ["14:00", "16:00"])).toBe(false);
 });

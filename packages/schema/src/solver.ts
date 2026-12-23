@@ -22,11 +22,19 @@ const solverEmployeeSchema = z.strictObject({
   absent_days: z.array(daySchema),
 });
 
+/** What an option favours. Hard constraints and preferences are the same for all. */
+export const objectiveSchema = z.enum(["fewest_changes", "shared_changes", "even_days"]);
+export type Objective = z.infer<typeof objectiveSchema>;
+
 export const solveRequestSchema = z.strictObject({
   week: weekSchema,
+  objective: objectiveSchema,
   employees: z.array(solverEmployeeSchema).min(1).max(50),
   rules: z.array(ruleUnion({ id: ruleIdSchema, ...ruleFields })).max(500),
+  /** The usual schedule: tells how many hours an absence takes off the contract. */
   reference: weekScheduleSchema,
+  /** The schedule to stay close to, when it is no longer the reference. */
+  current: weekScheduleSchema.nullable(),
   team_preferences: z.strictObject({
     three_at_opening: z.boolean(),
     peaks: z.boolean(),

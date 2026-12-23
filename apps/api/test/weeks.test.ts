@@ -1,0 +1,168 @@
+import { env } from "cloudflare:workers";
+import type { Employee, Option, SolveRequest, WeekPlan } from "@pillbox/schema";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import app from "../src/index";
+
+const MONDAY = "2026-03-09"; // week B: one week after the week A below
+const MORNING = [{ start: "08:30", end: "12:30" }];
+const EVENING = [{ start: "15:00", end: "19:00" }];
+
+const solver = vi.fn<typeof fetch>();
+let sam: string;
+let packer: string;
+
+const call = (method: string, path: string, body?: unknown) =>
+  app.request(
+    `/api${path}`,
+    {
+      method,
+      ...(body !== undefined && {
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      }),
+    },
+    { ...env, AUTH: "none", SOLVER_URL: "http://solver.test" },
+  );
+const week = async (): Promise<WeekPlan> => (await call("GET", `/weeks/${MONDAY}`)).json();
+const options = `/weeks/${MONDAY}/options`;
+
+const solverAnswers = (answer: object) =>
+  solver.mockResolvedValueOnce(
+    Response.json({
+      status: "optimal",
+      schedule: null,
+      met_preferences: [],
+      unmet_preferences: [],
+      changed_slots: 0,
+      ...answer,
+    }),
+  );
+const sentToSolver = (): SolveRequest => JSON.parse(String(solver.mock.lastCall?.[1]?.body));
+
+async function hire(name: string, role: string): Promise<string> {
+  const employee = { name, role, hours_a: 30, hours_b: 20, active: true, notes: "secret note" };
+  return (await (await call("POST", "/employees", employee)).json<Employee>()).id;
+}
+
+beforeEach(async () => {
+  for (const table of ["employees", "cycle", "week_options", "week_versions"]) {
+    await env.DB.exec(`DELETE FROM ${table}`);
+  }
+  vi.stubGlobal("fetch", solver);
+  sam = await hire("Sam", "technician");
+  packer = await hire("Lou", "packer");
+  await call("PUT", "/cycle", { week_a_monday: "2026-03-02" });
+  for (const id of [sam, packer]) {
+    for (const day of ["monday", "tuesday"]) {
+      await call("PUT", `/schedule/B/${id}/${day}`, MORNING);
+    }
+    await call("POST", "/absences", {
+      employee_id: id,
+      type: "sick",
+      start_date: "2026-03-05",
+      end_date: MONDAY,
+    });
+  }
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  solver.mockReset();
+});
+
+test("a dated week follows the cycle, in both directions", async () => {
+  const letter = async (monday: string) =>
+    (await (await call("GET", `/weeks/${monday}`)).json<WeekPlan>()).week;
+  expect(await letter("2026-03-02")).toBe("A");
+  expect(await letter("2026-02-23")).toBe("B");
+  expect(await letter("2026-02-16")).toBe("A");
+  expect(await letter("2026-03-30")).toBe("A"); // after the change to summer time
+  expect((await call("GET", "/weeks/2026-03-03")).status).toBe(400);
+
+  await env.DB.exec("DELETE FROM cycle");
+  expect((await call("GET", `/weeks/${MONDAY}`)).status).toBe(409);
+});
+
+test("a week starts from the reference and lists the days away", async () => {
+  expect(await week()).toEqual({
+    monday: MONDAY,
+    week: "B",
+    schedule: {
+      [sam]: { monday: MORNING, tuesday: MORNING },
+      [packer]: { monday: MORNING, tuesday: MORNING },
+    },
+    absent_days: { [sam]: ["monday"], [packer]: ["monday"] },
+    applied: false,
+  });
+});
+
+test("the solver gets the problem without names, notes, packers or their rules", async () => {
+  const rule = { type: "day_off", priority: "low", days: ["friday"], week: null, active: true };
+  await call("POST", "/rules", { ...rule, employee_id: sam });
+  await call("POST", "/rules", { ...rule, employee_id: packer });
+  await call("POST", "/rules", { ...rule, employee_id: sam, active: false });
+  solverAnswers({ status: "infeasible" });
+  const response = await call("POST", `${options}/even_days`);
+  expect(await response.json()).toMatchObject({ status: "infeasible", schedule: null });
+
+  expect(solver.mock.lastCall?.[0]).toBe("http://solver.test/solve");
+  expect(sentToSolver()).toMatchObject({
+    week: "B",
+    objective: "even_days",
+    employees: [{ id: sam, contract_hours: 20, absent_days: ["monday"] }],
+    rules: [{ employee_id: sam, type: "day_off" }],
+    reference: { [sam]: { monday: MORNING, tuesday: MORNING } },
+    current: null,
+  });
+  expect(sentToSolver().rules).toHaveLength(1);
+  expect(JSON.stringify(solver.mock.calls)).not.toMatch(/Sam|Lou|secret|2026/);
+});
+
+test("an option is applied to its week only, then undone", async () => {
+  const before = await week();
+  const reference = await (await call("GET", "/schedule")).json();
+  solverAnswers({ schedule: { [sam]: { tuesday: EVENING } }, changed_slots: 16 });
+  const option = await (await call("POST", `${options}/fewest_changes`)).json<Option>();
+  // The packer keeps their fixed hours, except on the day away.
+  const schedule = { [sam]: { tuesday: EVENING }, [packer]: { tuesday: MORNING } };
+  expect(option).toMatchObject({ objective: "fewest_changes", changed_slots: 16, schedule });
+  expect(await week()).toEqual(before);
+
+  const applied = await call("POST", `${options}/fewest_changes/apply`);
+  expect(await applied.json()).toEqual({ ...before, schedule, applied: true });
+  expect(await (await call("GET", "/schedule")).json()).toEqual(reference);
+
+  // A second solve stays close to what was applied, and still counts hours from the reference.
+  solverAnswers({ status: "timeout" });
+  await call("POST", `${options}/fewest_changes`);
+  expect(sentToSolver()).toMatchObject({
+    reference: { [sam]: { monday: MORNING, tuesday: MORNING } },
+    current: { [sam]: { tuesday: EVENING } },
+  });
+
+  expect(await (await call("POST", `/weeks/${MONDAY}/undo`)).json()).toEqual(before);
+});
+
+test("only a current proposal of the solver can be applied", async () => {
+  expect((await call("POST", `${options}/even_days/apply`)).status).toBe(409);
+
+  solverAnswers({ schedule: { [sam]: { tuesday: EVENING } } });
+  await call("POST", `${options}/even_days`);
+  await call("POST", "/absences", {
+    employee_id: sam,
+    type: "sick",
+    start_date: "2026-03-10",
+    end_date: "2026-03-10",
+  });
+  const response = await call("POST", `${options}/even_days/apply`);
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "option_outdated" });
+});
+
+test("a solver failure is reported", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  solver.mockResolvedValueOnce(new Response(null, { status: 500 }));
+  expect((await call("POST", `${options}/even_days`)).status).toBe(503);
+  solver.mockRejectedValueOnce(new TypeError("unreachable"));
+  expect((await call("POST", `${options}/even_days`)).status).toBe(503);
+});

@@ -23,21 +23,24 @@ interface ShiftRow {
 
 const cellSchema = z.object({ week: weekSchema, employee: employeeIdSchema, day: daySchema });
 
+/** The reference schedule, for both weeks of the cycle. */
+export async function readReference(db: D1Database): Promise<Schedule> {
+  const { results } = await db
+    .prepare("SELECT * FROM shifts ORDER BY employee_id, start_time")
+    .all<ShiftRow>();
+  const weeks: Schedule = { A: {}, B: {} };
+  for (const { employee_id, week, day, start_time, end_time } of results) {
+    const id = `E${employee_id}`;
+    weeks[week][id] ??= {};
+    weeks[week][id][day] ??= [];
+    weeks[week][id][day].push({ start: start_time, end: end_time });
+  }
+  return weeks;
+}
+
 /** The reference schedule: read whole, written one employee's day at a time. */
 export const schedule = new Hono<AppEnv>()
-  .get("/", async (c) => {
-    const { results } = await c.env.DB.prepare(
-      "SELECT * FROM shifts ORDER BY employee_id, start_time",
-    ).all<ShiftRow>();
-    const weeks: Schedule = { A: {}, B: {} };
-    for (const { employee_id, week, day, start_time, end_time } of results) {
-      const id = `E${employee_id}`;
-      weeks[week][id] ??= {};
-      weeks[week][id][day] ??= [];
-      weeks[week][id][day].push({ start: start_time, end: end_time });
-    }
-    return c.json(weeks);
-  })
+  .get("/", async (c) => c.json(await readReference(c.env.DB)))
   .put(
     "/:week/:employee/:day",
     validate("param", cellSchema),

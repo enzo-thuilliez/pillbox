@@ -97,3 +97,15 @@ ones, supersede them instead.
 - **Decision:** Code, docs, issues and commits in English. UI, prompts and LLM replies in
   French. Domain terms keep their French name where they have no exact equivalent (documented
   in the glossary in AGENTS.md).
+
+## ADR-011: Names are masked before the LLM reads the request
+
+- **Status:** accepted (2026-12-23), refines ADR-007
+- **Context:** ADR-007 has the LLM resolve names through a tool. To call it, the LLM must first
+  read "Sam is sick", so the name has already left the API.
+- **Decision:** The API replaces every known name in the text with its ID before the call, and
+  the LLM has no name tool. A name that fits several people, or someone who left, becomes
+  "quelqu'un", and the copilot asks who is meant. An ID the user did not name is dropped.
+- **Consequences:** The LLM never reads a known name. A misspelled name, or that of someone
+  outside the team, is not recognized and does reach Workers AI. The model is
+  `gemma-4-26b-a4b-it`: function calling, no data retention, within the free allocation.

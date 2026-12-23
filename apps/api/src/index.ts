@@ -2,6 +2,7 @@ import { absenceInputSchema, employeeInputSchema, ruleInputSchema } from "@pillb
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { requireAccess } from "./auth";
+import { copilot } from "./copilot";
 import type { AppEnv } from "./env";
 import { keyOf, resourceRoutes } from "./resource";
 import { schedule } from "./schedule";
@@ -47,7 +48,8 @@ const app = new Hono<AppEnv>()
   .route("/employees", employees)
   .route("/rules", rules)
   .route("/absences", absences)
-  .route("/schedule", schedule);
+  .route("/schedule", schedule)
+  .route("/copilot", copilot);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

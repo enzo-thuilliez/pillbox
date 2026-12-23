@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { eventSchema, eventTools, missingFields } from "../src/index";
+import { eventSchema, eventTools, readDraft } from "../src/index";
 
 const valid = (type: string, data: unknown) => eventSchema.safeParse({ type, data }).success;
 
@@ -30,12 +30,24 @@ test("an event names employees by ID only (ADR-007)", () => {
   expect(valid("swap", { ...swap, employee_id: "Sam" })).toBe(false);
 });
 
-test("lists the fields still to ask for", () => {
-  expect(missingFields("absence", { employee_id: "E1", start_date: "2026-03-02" })).toEqual([
-    "type",
-    "end_date",
-  ]);
-  expect(missingFields("peak", {})).toEqual(["date", "start", "end", "staff"]);
+test("a draft keeps its valid fields and lists the ones to ask for", () => {
+  const known = { employee_id: "E1", start_date: "2026-03-02" };
+  expect(readDraft("absence", { ...known, end_date: "jeudi", mood: "bad" })).toEqual({
+    data: known,
+    missing: ["type", "end_date"],
+  });
+  expect(readDraft("peak", {})).toEqual({ data: {}, missing: ["date", "start", "end", "staff"] });
+});
+
+test("a complete draft is an event, unless its fields contradict each other", () => {
+  const data = { employee_id: "E1", type: "sick", start_date: "2026-03-02" };
+  expect(readDraft("absence", { ...data, end_date: "2026-03-05" })).toEqual({
+    event: { type: "absence", data: { ...data, end_date: "2026-03-05" } },
+  });
+  expect(readDraft("absence", { ...data, end_date: "2026-03-01" })).toEqual({
+    data,
+    missing: ["end_date"],
+  });
 });
 
 test("there is one tool per event type, and none forces the model to guess", () => {

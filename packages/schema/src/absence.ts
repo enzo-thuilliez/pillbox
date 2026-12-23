@@ -8,8 +8,8 @@ export const absenceInputSchema = z
   .strictObject({
     employee_id: employeeIdSchema,
     type: absenceTypeSchema,
-    start_date: z.iso.date(),
-    end_date: z.iso.date(),
+    start_date: z.iso.date().describe("First day away"),
+    end_date: z.iso.date().describe("Last day away, included"),
   })
   .refine((absence) => absence.start_date <= absence.end_date, {
     path: ["end_date"],

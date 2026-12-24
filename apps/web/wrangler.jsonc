@@ -1,0 +1,9 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pillbox",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "dist",
+  "services": [{ "binding": "API", "service": "pillbox-api" }],
+  // Previews of pull requests have no API (ADR-014).
+  "env": { "preview": { "services": [] } }
+}

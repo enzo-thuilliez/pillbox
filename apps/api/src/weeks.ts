@@ -192,7 +192,10 @@ async function callSolver<Answer>(
   try {
     const response = await fetch(`${env.SOLVER_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(env.SOLVER_TOKEN && { Authorization: `Bearer ${env.SOLVER_TOKEN}` }),
+      },
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(SOLVER_TIMEOUT_MS),
     });

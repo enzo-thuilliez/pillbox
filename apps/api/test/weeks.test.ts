@@ -249,3 +249,11 @@ test("a swap reaches the solver as traded days, once", async () => {
   await call("POST", `${options}/even_days`);
   expect(sentToSolver()).toMatchObject({ trades, current: traded });
 });
+
+test("the solver's token goes with the request once it is set", async () => {
+  solverAnswers({ status: "timeout" });
+  const settings = { ...env, AUTH: "none", SOLVER_URL: "http://solver.test", SOLVER_TOKEN: "tok" };
+  await app.request(`/api${options}/even_days`, { method: "POST" }, settings);
+  const headers = new Headers(solver.mock.lastCall?.[1]?.headers);
+  expect(headers.get("Authorization")).toBe("Bearer tok");
+});

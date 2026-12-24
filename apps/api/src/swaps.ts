@@ -2,6 +2,7 @@ import { swapInputSchema } from "@pillbox/schema";
 import { Hono } from "hono";
 import type { AppEnv } from "./env";
 import { keyOf, resourceRoutes } from "./resource";
+import { swaps as swapResource } from "./resources";
 
 export const swaps = new Hono<AppEnv>()
   // The solver does not place packers: a swap with one would change nothing.
@@ -16,22 +17,4 @@ export const swaps = new Hono<AppEnv>()
       .first();
     return packer ? c.json({ error: "fixed_hours" }, 409) : next();
   })
-  .route(
-    "/",
-    resourceRoutes({
-      table: "swaps",
-      prefix: "S",
-      input: swapInputSchema,
-      toRow: (swap) => ({
-        ...swap,
-        employee_id: keyOf(swap.employee_id),
-        other_employee_id: keyOf(swap.other_employee_id),
-      }),
-      fromRow: ({ id, ...row }) =>
-        swapInputSchema.parse({
-          ...row,
-          employee_id: `E${row.employee_id}`,
-          other_employee_id: `E${row.other_employee_id}`,
-        }),
-    }),
-  );
+  .route("/", resourceRoutes(swapResource));

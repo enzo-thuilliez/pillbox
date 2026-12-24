@@ -510,3 +510,7 @@ dialog .days {
   background: #fff4d6;
   text-align: center;
 }
+
+.backup {
+  margin-top: 1.5rem;
+}

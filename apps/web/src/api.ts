@@ -1,6 +1,7 @@
 import type {
   Absence,
   AbsenceInput,
+  Backup,
   CopilotReply,
   CopilotRequest,
   Cycle,
@@ -70,6 +71,9 @@ export const deletePeak = (id: string) => request<void>(`/peaks/${id}`, "DELETE"
 export const getSwaps = () => request<Swap[]>("/swaps");
 export const addSwap = (swap: SwapInput) => request<Swap>("/swaps", "POST", swap);
 export const deleteSwap = (id: string) => request<void>(`/swaps/${id}`, "DELETE");
+
+export const getBackup = () => request<Backup>("/backup");
+export const putBackup = (backup: Backup) => request<void>("/backup", "PUT", backup);
 
 export const askCopilot = (message: CopilotRequest) =>
   request<CopilotReply>("/copilot", "POST", message);

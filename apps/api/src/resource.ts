@@ -4,9 +4,9 @@ import type { AppEnv } from "./env";
 import { validate } from "./validate";
 
 type Column = string | number | null;
-type Row = Record<string, unknown> & { id: number };
+export type Row = Record<string, unknown> & { id: number };
 
-interface Resource<Schema extends z.ZodType> {
+export interface Resource<Schema extends z.ZodType> {
   table: "employees" | "rules" | "absences" | "peaks" | "swaps";
   /** Letter in front of the numeric key, e.g. `E` for `E3`. */
   prefix: string;
@@ -19,6 +19,8 @@ const notFound = (c: Context) => c.json({ error: "not_found" }, 404);
 
 /** Numeric key of an ID such as `E3`. */
 export const keyOf = (id: string) => Number(id.slice(1));
+
+export const defineResource = <Schema extends z.ZodType>(resource: Resource<Schema>) => resource;
 
 /** List, create, replace and delete, with column names that only come from `toRow`. */
 export function resourceRoutes<Schema extends z.ZodType>(resource: Resource<Schema>) {

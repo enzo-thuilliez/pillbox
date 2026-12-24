@@ -9,7 +9,7 @@ import { shiftSchema } from "./schedule";
  * writes these schemas to solver.schema.json, which the solver's own tests compare with Pydantic.
  */
 
-const weekScheduleSchema = z.record(
+export const weekScheduleSchema = z.record(
   employeeIdSchema,
   z.partialRecord(daySchema, z.array(shiftSchema)),
 );

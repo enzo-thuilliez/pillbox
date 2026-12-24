@@ -1,4 +1,4 @@
-import type { Absence, Day, Objective, Role } from "@pillbox/schema";
+import type { Absence, Day, Objective, Role, Rule } from "@pillbox/schema";
 
 export const DAY_LABELS: Record<Day, string> = {
   monday: "Lundi",
@@ -27,4 +27,28 @@ export const OBJECTIVE_LABELS: Record<Objective, string> = {
   fewest_changes: "Le moins de changements",
   shared_changes: "Changements répartis",
   even_days: "Journées moins longues",
+};
+
+export const RULE_LABELS: Record<Rule["type"], string> = {
+  unavailable: "Indisponible",
+  not_after: "Pas après une heure",
+  not_before: "Pas avant une heure",
+  day_off: "Jour de repos",
+  max_daily_hours: "Maximum d'heures par jour",
+  must_be_present: "Doit être là",
+};
+
+export const PRIORITY_LABELS: Record<Rule["priority"], string> = {
+  mandatory: "Obligatoire",
+  high: "Très important",
+  medium: "Important",
+  low: "Si possible",
+};
+
+type Moment = Extract<Rule, { type: "unavailable" }>["moment"];
+
+export const MOMENT_LABELS: Record<Moment, string> = {
+  all_day: "Toute la journée",
+  morning: "Le matin",
+  afternoon: "L'après-midi",
 };

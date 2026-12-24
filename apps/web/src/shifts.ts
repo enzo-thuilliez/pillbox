@@ -55,3 +55,9 @@ export function countChanges(
     people: perPerson.filter((days) => days > 0).length,
   };
 }
+
+/** Every half-hour from 7:00 to 21:00: wider than opening hours, for staff with fixed hours. */
+export const TIMES = Array.from({ length: 29 }, (_, index) => {
+  const minutes = 7 * 60 + index * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${minutes % 60 ? "30" : "00"}`;
+});

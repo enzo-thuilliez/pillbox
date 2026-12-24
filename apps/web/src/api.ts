@@ -7,6 +7,8 @@ import type {
   EmployeeInput,
   Objective,
   Option,
+  Rule,
+  RuleInput,
   Schedule,
   Shift,
   Week,
@@ -40,6 +42,11 @@ export const addEmployee = (employee: EmployeeInput) =>
   request<Employee>("/employees", "POST", employee);
 export const putEmployee = (id: string, employee: EmployeeInput) =>
   request<Employee>(`/employees/${id}`, "PUT", employee);
+
+export const getRules = () => request<Rule[]>("/rules");
+export const addRule = (rule: RuleInput) => request<Rule>("/rules", "POST", rule);
+export const putRule = (id: string, rule: RuleInput) => request<Rule>(`/rules/${id}`, "PUT", rule);
+export const deleteRule = (id: string) => request<void>(`/rules/${id}`, "DELETE");
 
 export const getSchedule = () => request<Schedule>("/schedule");
 export const putDay = (week: Week, employeeId: string, day: Day, shifts: Shift[]) =>

@@ -2,13 +2,7 @@ import { type Day, dayShiftsSchema, type Employee, type Shift, type Week } from 
 import { useState } from "react";
 import { FormDialog } from "./FormDialog";
 import { DAY_LABELS } from "./labels";
-import { formatTime } from "./shifts";
-
-/** Every half-hour from 7:00 to 21:00: wider than opening hours, for staff with fixed hours. */
-const TIMES = Array.from({ length: 29 }, (_, index) => {
-  const minutes = 7 * 60 + index * 30;
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${minutes % 60 ? "30" : "00"}`;
-});
+import { formatTime, TIMES } from "./shifts";
 
 const DEFAULTS: [Shift, Shift] = [
   { start: "08:30", end: "12:30" },

@@ -113,6 +113,18 @@ test("from an absence to an applied schedule, and back", async () => {
   await screen.findByText("8h30 – 12h30");
 });
 
+test("an absence confirmed in the chat gets its options at once", async () => {
+  const data = { employee_id: "E1", type: "sick", start_date: monday, end_date: monday };
+  routes["POST /api/copilot"] = () => ({ event: { type: "absence", data } });
+  render(<App />);
+  await screen.findByText("Personne n'est absent cette semaine.");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sam est malade lundi" } });
+  await click("Envoyer");
+  await click("Confirmer l'absence");
+  await screen.findByText("1 journée modifiée pour 1 personne.");
+  expect(calls.filter((call) => call.includes("/options/"))).toHaveLength(3);
+});
+
 test("an option that no longer fits the absences says so", async () => {
   routes[`POST /api/weeks/${monday}/options/fewest_changes/apply`] = () =>
     Response.json({ error: "option_outdated" }, { status: 409 });

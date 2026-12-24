@@ -7,7 +7,7 @@ import {
   type WeekPlan,
   weekSchema,
 } from "@pillbox/schema";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AbsenceForm } from "./AbsenceForm";
 import {
   ApiError,
@@ -21,27 +21,42 @@ import {
   putCycle,
   undoWeek,
 } from "./api";
-import { addDays, currentMonday, formatLongDate, formatShortDate } from "./dates";
-import { ABSENCE_LABELS } from "./labels";
+import { Copilot } from "./Copilot";
+import { addDays, currentMonday, formatLongDate } from "./dates";
+import { describeAbsence } from "./events";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { ScheduleTable } from "./ScheduleTable";
 
 /** One dated week: who is away, what the solver proposes, what is applied. */
 export function WeekScreen() {
   const [monday, setMonday] = useState(() => currentMonday());
+  /** Goes up with each absence the copilot saves: the week reloads and proposes schedules. */
+  const [requests, setRequests] = useState(0);
+
+  function browse(days: number) {
+    setMonday(addDays(monday, days));
+    setRequests(0);
+  }
+
   return (
     <>
+      <Copilot
+        onAbsence={(week) => {
+          setMonday(week);
+          setRequests((count) => count + 1);
+        }}
+      />
       <header>
         <h1>Semaine du {formatLongDate(monday)}</h1>
-        <button type="button" onClick={() => setMonday(addDays(monday, -7))}>
+        <button type="button" onClick={() => browse(-7)}>
           Semaine précédente
         </button>
-        <button type="button" onClick={() => setMonday(addDays(monday, 7))}>
+        <button type="button" onClick={() => browse(7)}>
           Semaine suivante
         </button>
       </header>
       {/* The key drops the options of the week one leaves. */}
-      <DatedWeek key={monday} monday={monday} />
+      <DatedWeek key={`${monday} ${requests}`} monday={monday} proposeAtOnce={requests > 0} />
     </>
   );
 }
@@ -57,7 +72,7 @@ const errorMessage = (error: unknown) =>
     ? "Les absences ont changé depuis cette proposition. Relancez le calcul."
     : "L'opération a échoué. Réessayez.";
 
-function DatedWeek({ monday }: { monday: string }) {
+function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: boolean }) {
   const [data, setData] = useState<Data>();
   const [cycleMissing, setCycleMissing] = useState(false);
   const [error, setError] = useState<string>();
@@ -123,6 +138,13 @@ function DatedWeek({ monday }: { monday: string }) {
     setBusy(false);
   }
 
+  const mustPropose = useRef(proposeAtOnce);
+  useEffect(() => {
+    if (!mustPropose.current || !data || busy) return;
+    mustPropose.current = false;
+    propose();
+  });
+
   if (cycleMissing) {
     return (
       <section className="panel">
@@ -171,17 +193,14 @@ function DatedWeek({ monday }: { monday: string }) {
           <p>Personne n'est absent cette semaine.</p>
         ) : (
           <ul>
-            {absences.map(({ id, employee_id, type, start_date, end_date }) => (
-              <li key={id}>
-                {nameOf(employee_id)} : {ABSENCE_LABELS[type].toLowerCase()},{" "}
-                {start_date === end_date
-                  ? `le ${formatShortDate(start_date)}`
-                  : `du ${formatShortDate(start_date)} au ${formatShortDate(end_date)}`}
+            {absences.map((absence) => (
+              <li key={absence.id}>
+                {describeAbsence(absence, nameOf(absence.employee_id))}
                 <button
                   type="button"
-                  aria-label={`Supprimer l'absence de ${nameOf(employee_id)}`}
+                  aria-label={`Supprimer l'absence de ${nameOf(absence.employee_id)}`}
                   disabled={busy}
-                  onClick={() => change(() => deleteAbsence(id))}
+                  onClick={() => change(() => deleteAbsence(absence.id))}
                 >
                   Supprimer
                 </button>

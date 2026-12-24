@@ -1,6 +1,8 @@
 import type {
   Absence,
   AbsenceInput,
+  CopilotReply,
+  CopilotRequest,
   Cycle,
   Day,
   Employee,
@@ -55,6 +57,9 @@ export const putDay = (week: Week, employeeId: string, day: Day, shifts: Shift[]
 export const getAbsences = () => request<Absence[]>("/absences");
 export const addAbsence = (absence: AbsenceInput) => request<Absence>("/absences", "POST", absence);
 export const deleteAbsence = (id: string) => request<void>(`/absences/${id}`, "DELETE");
+
+export const askCopilot = (message: CopilotRequest) =>
+  request<CopilotReply>("/copilot", "POST", message);
 
 export const putCycle = (cycle: Cycle) => request<Cycle>("/cycle", "PUT", cycle);
 export const getWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}`);

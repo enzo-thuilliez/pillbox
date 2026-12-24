@@ -2,7 +2,14 @@
 
 from collections.abc import Iterable
 
-from pillbox_solver.calendar import NOON_CLOSURE, Day, hours_to_slots, open_slots, to_minutes
+from pillbox_solver.calendar import (
+    NOON_CLOSURE,
+    SLOT_MINUTES,
+    Day,
+    hours_to_slots,
+    open_slots,
+    to_minutes,
+)
 from pillbox_solver.schemas import (
     DayOff,
     Employee,
@@ -18,6 +25,8 @@ from pillbox_solver.schemas import (
     Week,
     WeekSchedule,
 )
+
+MIN_SHIFT_SLOTS = hours_to_slots(2)
 
 PRIORITY_WEIGHTS = {Priority.HIGH: 400, Priority.MEDIUM: 150, Priority.LOW: 50}
 
@@ -55,12 +64,29 @@ def is_covered(shifts: Iterable[Shift], slot: int) -> bool:
     return any(to_minutes(shift.start) <= slot < to_minutes(shift.end) for shift in shifts)
 
 
+def is_away(employee: Employee, day: Day, slot: int) -> bool:
+    return day in employee.absent_days or any(
+        away.day is day and to_minutes(away.start) <= slot < to_minutes(away.end)
+        for away in employee.absent_hours
+    )
+
+
+def can_come(employee: Employee, day: Day, moment: Moment = Moment.ALL_DAY) -> bool:
+    """Whether the absences leave room for a shift that includes some of the moment."""
+    free = {slot for slot in open_slots(day) if not is_away(employee, day, slot)}
+    shifts = (range(slot, slot + MIN_SHIFT_SLOTS * SLOT_MINUTES, SLOT_MINUTES) for slot in free)
+    return any(
+        free.issuperset(shift) and any(in_moment(slot, moment) for slot in shift)
+        for shift in shifts
+    )
+
+
 def slots_to_work(employee: Employee, reference: WeekSchedule) -> int:
-    """Contract slots, minus those the reference planned on the employee's absent days."""
+    """Contract slots, minus those the reference planned while the employee is away."""
     planned = reference.get(employee.id, {})
     absent = sum(
-        is_covered(planned.get(day, []), slot)
-        for day in employee.absent_days
+        is_away(employee, day, slot) and is_covered(planned.get(day, []), slot)
+        for day in Day
         for slot in open_slots(day)
     )
     return max(0, hours_to_slots(employee.contract_hours) - absent)

@@ -14,12 +14,21 @@ const weekScheduleSchema = z.record(
   z.partialRecord(daySchema, z.array(shiftSchema)),
 );
 
+/** Part of a day away. */
+export const absentHoursSchema = z.strictObject({
+  day: daySchema,
+  start: halfHourSchema,
+  end: halfHourSchema,
+});
+export type AbsentHours = z.infer<typeof absentHoursSchema>;
+
 /** Someone the solver places: `packer` staff have fixed hours and are left out. */
 const solverEmployeeSchema = z.strictObject({
   id: employeeIdSchema,
   role: roleSchema.exclude(["packer"]),
   contract_hours: z.number().min(0).max(60).multipleOf(0.5),
   absent_days: z.array(daySchema),
+  absent_hours: z.array(absentHoursSchema).max(100),
 });
 
 /** What an option favours. Hard constraints and preferences are the same for all. */

@@ -47,6 +47,7 @@ beforeEach(() => {
     week: "A",
     schedule: { E1: { monday: morning }, E2: { tuesday: morning } },
     absent_days: {},
+    absent_hours: {},
     applied: false,
   };
   const week = `/api/weeks/${monday}`;
@@ -231,4 +232,31 @@ test("the navigation leads to the reference schedule", async () => {
   location.hash = "#reference";
   fireEvent(window, new HashChangeEvent("hashchange"));
   await screen.findByRole("button", { name: "Modifier Sam, lundi : 8h30 – 12h30" });
+});
+
+test("an absence of a few hours keeps the rest of the day", async () => {
+  routes["POST /api/absences"] = (body) => {
+    absences = [{ id: "A1", ...JSON.parse(body) }];
+    plan = {
+      ...plan,
+      schedule: { ...plan.schedule, E1: { monday: [{ start: "08:30", end: "10:30" }] } },
+      absent_hours: { E1: [{ day: "monday", start: "10:30", end: "12:30" }] },
+    };
+    return absences[0];
+  };
+  render(<App />);
+  await click("Ajouter une absence");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Quelques heures seulement" }));
+  expect(screen.queryByLabelText("Dernier jour (inclus)")).toBeNull();
+  fireEvent.change(screen.getByLabelText("De"), { target: { value: "10:30" } });
+  fireEvent.change(screen.getByLabelText("À"), { target: { value: "10:00" } });
+  await click("Enregistrer");
+  await screen.findByText("L'heure de fin doit être après l'heure de début.");
+  fireEvent.change(screen.getByLabelText("À"), { target: { value: "12:30" } });
+  await click("Enregistrer");
+
+  await screen.findByText(/^Sam : congés, le .*, de 10h30 à 12h30$/);
+  expect(absences[0]).toMatchObject({ start_date: monday, end_date: monday });
+  expect(screen.getByText("8h30 – 10h30")).toBeDefined();
+  expect(screen.getByText("absent·e : 10h30 – 12h30")).toBeDefined();
 });

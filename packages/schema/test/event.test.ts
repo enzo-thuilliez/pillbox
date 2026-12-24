@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { eventSchema, eventTools, readDraft } from "../src/index";
+import { cutShifts, eventSchema, eventTools, readDraft } from "../src/index";
 
 const valid = (type: string, data: unknown) => eventSchema.safeParse({ type, data }).success;
 
@@ -59,4 +59,37 @@ test("there is one tool per event type, and none forces the model to guess", () 
     expect(parameters).toMatchObject({ type: "object", additionalProperties: false });
     expect(parameters).not.toHaveProperty("required");
   }
+});
+
+test("an absence of a few hours is on a single day, from one time to another", () => {
+  const day = { employee_id: "E1", type: "other", start_date: "2026-03-03" };
+  const hours = { start_time: "14:00", end_time: "16:00" };
+  // The last day goes without saying, and null means unknown.
+  const event = { type: "absence", data: { ...day, end_date: day.start_date, ...hours } };
+  expect(readDraft("absence", { ...day, end_date: null, ...hours })).toEqual({ event });
+  expect(readDraft("absence", { ...day, start_time: "14:00" })).toMatchObject({
+    missing: ["end_time"],
+  });
+  expect(readDraft("absence", { ...day, ...hours, start_time: "14:20" })).toMatchObject({
+    missing: ["start_time"],
+  });
+  const absence = event.data;
+  expect(valid("absence", { ...absence, end_time: "14:00" })).toBe(false);
+  expect(valid("absence", { ...absence, end_date: "2026-03-04" })).toBe(false);
+});
+
+test("hours away come out of the shifts", () => {
+  const shifts = [
+    { start: "08:30", end: "12:30" },
+    { start: "14:00", end: "18:00" },
+  ];
+  expect(cutShifts(shifts, { start: "09:00", end: "10:00" })).toEqual([
+    { start: "08:30", end: "09:00" },
+    { start: "10:00", end: "12:30" },
+    { start: "14:00", end: "18:00" },
+  ]);
+  expect(cutShifts(shifts, { start: "12:00", end: "18:00" })).toEqual([
+    { start: "08:30", end: "12:00" },
+  ]);
+  expect(cutShifts(shifts, { start: "12:30", end: "14:00" })).toEqual(shifts);
 });

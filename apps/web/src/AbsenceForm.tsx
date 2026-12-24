@@ -4,8 +4,10 @@ import {
   absenceTypeSchema,
   type Employee,
 } from "@pillbox/schema";
+import { useState } from "react";
 import { FormDialog } from "./FormDialog";
 import { ABSENCE_LABELS } from "./labels";
+import { OPEN_TIMES, TimeField } from "./TimeField";
 
 interface Props {
   employees: Employee[];
@@ -16,9 +18,19 @@ interface Props {
 }
 
 export function AbsenceForm({ employees, date, onSave, onClose }: Props) {
+  const [partial, setPartial] = useState(false);
+
   async function submit(fields: FormData) {
-    const absence = absenceInputSchema.safeParse(Object.fromEntries(fields));
-    if (!absence.success) return "Le dernier jour doit être le même que le premier, ou après.";
+    const absence = absenceInputSchema.safeParse({
+      // A few hours away: the first day is the last one too.
+      end_date: fields.get("start_date"),
+      ...Object.fromEntries(fields),
+    });
+    if (!absence.success) {
+      return partial
+        ? "L'heure de fin doit être après l'heure de début."
+        : "Le dernier jour doit être le même que le premier, ou après.";
+    }
     await onSave(absence.data);
   }
 
@@ -45,13 +57,28 @@ export function AbsenceForm({ employees, date, onSave, onClose }: Props) {
         </select>
       </label>
       <label className="field">
-        Premier jour
+        {partial ? "Jour" : "Premier jour"}
         <input type="date" name="start_date" defaultValue={date} required />
       </label>
-      <label className="field">
-        Dernier jour (inclus)
-        <input type="date" name="end_date" defaultValue={date} required />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={partial}
+          onChange={(change) => setPartial(change.target.checked)}
+        />
+        Quelques heures seulement
       </label>
+      {partial ? (
+        <div className="row">
+          <TimeField name="start_time" label="De" times={OPEN_TIMES.slice(0, -1)} time="14:00" />
+          <TimeField name="end_time" label="À" times={OPEN_TIMES.slice(1)} time="16:00" />
+        </div>
+      ) : (
+        <label className="field">
+          Dernier jour (inclus)
+          <input type="date" name="end_date" defaultValue={date} required />
+        </label>
+      )}
     </FormDialog>
   );
 }

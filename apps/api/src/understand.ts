@@ -18,6 +18,8 @@ const QUESTIONS: Record<EventType, Record<string, string>> = {
     type: "Quel est le motif : congés, maladie, congé parental ou autre ?",
     start_date: "Quel est le premier jour d'absence ?",
     end_date: "Quel est le dernier jour d'absence ?",
+    start_time: "À partir de quelle heure ?",
+    end_time: "Jusqu'à quelle heure ?",
   },
   peak: {
     date: "Quel jour faut-il du renfort ?",

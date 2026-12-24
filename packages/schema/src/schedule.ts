@@ -10,6 +10,16 @@ export const shiftSchema = z
   });
 export type Shift = z.infer<typeof shiftSchema>;
 
+/** What is left of the shifts once `away` is taken out. */
+export const cutShifts = (shifts: Shift[], away: Shift): Shift[] =>
+  shifts.flatMap((shift) => {
+    if (shift.end <= away.start || shift.start >= away.end) return [shift];
+    return [
+      { start: shift.start, end: away.start },
+      { start: away.end, end: shift.end },
+    ].filter((part) => part.start < part.end);
+  });
+
 /** One employee's day: at most two shifts, in order, with a break in between. */
 export const dayShiftsSchema = z
   .array(shiftSchema)

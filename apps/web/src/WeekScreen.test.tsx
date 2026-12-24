@@ -111,6 +111,8 @@ test("from an absence to an applied schedule, and back", async () => {
 
   await click("Annuler la dernière modification");
   await screen.findByText("8h30 – 12h30");
+  // Some options had a schedule: there was nothing to explain.
+  expect(calls.some((call) => call.endsWith("/explain"))).toBe(false);
 });
 
 test("an absence confirmed in the chat gets its options at once", async () => {
@@ -133,6 +135,21 @@ test("an option that no longer fits the absences says so", async () => {
   await screen.findByText(/ne répond pas/);
   await click("Appliquer");
   expect((await screen.findByRole("alert")).textContent).toMatch(/Relancez le calcul/);
+});
+
+test("a week without any schedule says what blocks it", async () => {
+  const week = `/api/weeks/${monday}`;
+  routes[`POST ${week}/options/fewest_changes`] = () => option("fewest_changes", null);
+  routes["GET /api/rules"] = () => [];
+  routes[`POST ${week}/explain`] = () => ({
+    status: "optimal",
+    rules: [],
+    hours: [{ employee_id: "E2", extra_hours: 4 }],
+    staff: [],
+  });
+  render(<App />);
+  await click("Proposer des plannings");
+  await screen.findByText("Faire travailler Lou 4 h de plus que prévu");
 });
 
 test("the first visit asks whether the week is A or B", async () => {

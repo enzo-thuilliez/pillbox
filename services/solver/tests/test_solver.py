@@ -105,14 +105,16 @@ def test_each_objective_gives_its_own_trade_off() -> None:
     for objective in Objective:
         request = with_absence("E4", Day.WEDNESDAY, objective=objective)
         response = solve(request)
-        assert response.schedule is not None
-        assert_hard_constraints(request, response.schedule)
-        options[objective] = response.changed_slots, response.schedule
+        schedule = schedule_of(response)
+        assert_hard_constraints(request, schedule)
+        options[objective] = response.changed_slots, schedule
 
     team = [employee.id for employee in GOLDEN.employees if employee.id != "E4"]
     fewest, shared, even = (options[objective] for objective in Objective)
     assert fewest[0] <= min(shared[0], even[0])
-    assert max(changes_of(e, shared[1]) for e in team) < max(changes_of(e, fewest[1]) for e in team)
+    # Not compared with `fewest`: schedules where one person has 4 or 6 changes cost it the same,
+    # so it may return either. Sharing the changes always gets down to 4.
+    assert max(changes_of(e, shared[1]) for e in team) <= 4
     assert sum(longest_day(even[1], e) for e in team) < sum(longest_day(fewest[1], e) for e in team)
 
 

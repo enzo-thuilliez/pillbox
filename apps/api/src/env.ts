@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
   AI: Ai;
+  /** AI Gateway that measures the copilot, by its ID. Empty: Workers AI is called directly. */
+  AI_GATEWAY?: string;
   /** Where the solver listens, without a trailing slash. */
   SOLVER_URL: string;
   AUTH: string;

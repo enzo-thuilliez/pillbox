@@ -53,19 +53,38 @@ function parseArguments(json: string): Record<string, unknown> {
   }
 }
 
-async function callTools(ai: Ai, text: string, now: Date, draft?: Draft): Promise<ToolCall[]> {
-  const output = await ai.run(MODEL, {
-    messages: [
-      { role: "system", content: systemPrompt(now, draft) },
-      { role: "user", content: text },
-    ],
-    tools: eventTools
-      .filter((tool) => !draft || tool.name === draft.type)
-      .map((tool) => ({ type: "function", function: tool })),
-    temperature: 0,
-    max_completion_tokens: 500,
-    chat_template_kwargs: { enable_thinking: false },
-  });
+/**
+ * Latency, tokens and errors go to the gateway's dashboard, never the messages: a misspelled name
+ * is not masked (ADR-011).
+ */
+const observed = (gateway: string, draft?: Draft) => ({
+  gateway: { id: gateway, collectLog: true, metadata: { request: draft?.type ?? "new" } },
+  extraHeaders: { "cf-aig-collect-log-payload": "false" },
+});
+
+async function callTools(
+  ai: Ai,
+  text: string,
+  now: Date,
+  gateway?: string,
+  draft?: Draft,
+): Promise<ToolCall[]> {
+  const output = await ai.run(
+    MODEL,
+    {
+      messages: [
+        { role: "system", content: systemPrompt(now, draft) },
+        { role: "user", content: text },
+      ],
+      tools: eventTools
+        .filter((tool) => !draft || tool.name === draft.type)
+        .map((tool) => ({ type: "function", function: tool })),
+      temperature: 0,
+      max_completion_tokens: 500,
+      chat_template_kwargs: { enable_thinking: false },
+    },
+    gateway ? observed(gateway, draft) : {},
+  );
   return (output.choices[0]?.message.tool_calls ?? []).flatMap((call) =>
     call.type === "function"
       ? [{ name: call.function.name, data: parseArguments(call.function.arguments) }]
@@ -90,6 +109,7 @@ export async function understand(
   employees: Pick<Employee, "id" | "name" | "active">[],
   { text, draft: previous }: CopilotRequest,
   now: Date,
+  gateway?: string,
 ): Promise<CopilotReply> {
   // Only valid fields go back to the model: the draft must not carry free text either.
   const read = previous && readDraft(previous.type, previous.data);
@@ -98,7 +118,7 @@ export async function understand(
     data: "event" in read ? { ...read.event.data } : read.data,
   };
   const masked = maskNames(text, employees);
-  const calls = await callTools(ai, masked.text, now, draft);
+  const calls = await callTools(ai, masked.text, now, gateway, draft);
 
   if (calls.length > 1) return { question: ONE_AT_A_TIME, ...(draft && { draft }) };
   const tool = eventTools.find(({ name }) => name === calls[0]?.name);

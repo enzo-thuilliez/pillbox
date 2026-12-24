@@ -1,5 +1,5 @@
 import type { Employee, Schedule } from "@pillbox/schema";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ReferenceScreen } from "./ReferenceScreen";
 

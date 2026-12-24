@@ -1,0 +1,70 @@
+import type {
+  Absence,
+  AbsenceInput,
+  CopilotReply,
+  CopilotRequest,
+  Cycle,
+  Day,
+  Employee,
+  EmployeeInput,
+  Objective,
+  Option,
+  Rule,
+  RuleInput,
+  Schedule,
+  Shift,
+  Week,
+  WeekPlan,
+} from "@pillbox/schema";
+
+/** The API refused or failed; `code` is its `error` field, e.g. `cycle_not_set`. */
+export class ApiError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    ...(body !== undefined && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  if (!response.ok) {
+    const answer: { error?: string } = await response.json().catch(() => ({}));
+    throw new ApiError(answer.error ?? "unknown");
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export const getEmployees = () => request<Employee[]>("/employees");
+export const addEmployee = (employee: EmployeeInput) =>
+  request<Employee>("/employees", "POST", employee);
+export const putEmployee = (id: string, employee: EmployeeInput) =>
+  request<Employee>(`/employees/${id}`, "PUT", employee);
+
+export const getRules = () => request<Rule[]>("/rules");
+export const addRule = (rule: RuleInput) => request<Rule>("/rules", "POST", rule);
+export const putRule = (id: string, rule: RuleInput) => request<Rule>(`/rules/${id}`, "PUT", rule);
+export const deleteRule = (id: string) => request<void>(`/rules/${id}`, "DELETE");
+
+export const getSchedule = () => request<Schedule>("/schedule");
+export const putDay = (week: Week, employeeId: string, day: Day, shifts: Shift[]) =>
+  request<Shift[]>(`/schedule/${week}/${employeeId}/${day}`, "PUT", shifts);
+
+export const getAbsences = () => request<Absence[]>("/absences");
+export const addAbsence = (absence: AbsenceInput) => request<Absence>("/absences", "POST", absence);
+export const deleteAbsence = (id: string) => request<void>(`/absences/${id}`, "DELETE");
+
+export const askCopilot = (message: CopilotRequest) =>
+  request<CopilotReply>("/copilot", "POST", message);
+
+export const putCycle = (cycle: Cycle) => request<Cycle>("/cycle", "PUT", cycle);
+export const getWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}`);
+export const askOption = (monday: string, objective: Objective) =>
+  request<Option>(`/weeks/${monday}/options/${objective}`, "POST");
+export const applyOption = (monday: string, objective: Objective) =>
+  request<WeekPlan>(`/weeks/${monday}/options/${objective}/apply`, "POST");
+export const undoWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}/undo`, "POST");

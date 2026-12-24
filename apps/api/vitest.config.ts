@@ -1,6 +1,19 @@
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import path from "node:path";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
-  plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
-});
+export default defineConfig(async () => ({
+  plugins: [
+    cloudflareTest({
+      // Tests replace the AI binding: they need no Cloudflare account.
+      remoteBindings: false,
+      wrangler: { configPath: "./wrangler.jsonc" },
+      miniflare: {
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
+        },
+      },
+    }),
+  ],
+  test: { setupFiles: ["./test/apply-migrations.ts"] },
+}));

@@ -10,6 +10,7 @@ from pillbox_solver.app import app
 from pillbox_solver.calendar import Day, open_slots, to_minutes
 from pillbox_solver.rules import is_covered, slots_to_work
 from pillbox_solver.schemas import (
+    Objective,
     Reason,
     Role,
     SolveRequest,
@@ -28,12 +29,12 @@ def changed(**changes: Any) -> SolveRequest:
     return SolveRequest.model_validate(GOLDEN.model_dump() | changes)
 
 
-def with_absence(employee_id: str, *days: Day) -> SolveRequest:
+def with_absence(employee_id: str, *days: Day, **changes: Any) -> SolveRequest:
     employees = [employee.model_dump() for employee in GOLDEN.employees]
     for employee in employees:
         if employee["id"] == employee_id:
             employee["absent_days"] = days
-    return changed(employees=employees)
+    return changed(employees=employees, **changes)
 
 
 def with_rule(**rule: Any) -> SolveRequest:
@@ -85,6 +86,48 @@ def test_an_absence_is_covered_without_breaking_a_hard_constraint() -> None:
     assert response.changed_slots > 0
 
 
+def changes_of(employee_id: str, schedule: WeekSchedule) -> int:
+    before, after = GOLDEN.reference[employee_id], schedule[employee_id]
+    return sum(
+        is_covered(before.get(day, []), slot) != is_covered(after[day], slot)
+        for day in Day
+        for slot in open_slots(day)
+    )
+
+
+def longest_day(schedule: WeekSchedule, employee_id: str) -> int:
+    week = schedule[employee_id]
+    return max(sum(is_covered(week[day], slot) for slot in open_slots(day)) for day in Day)
+
+
+def test_each_objective_gives_its_own_trade_off() -> None:
+    options = {}
+    for objective in Objective:
+        request = with_absence("E4", Day.WEDNESDAY, objective=objective)
+        response = solve(request)
+        schedule = schedule_of(response)
+        assert_hard_constraints(request, schedule)
+        options[objective] = response.changed_slots, schedule
+
+    team = [employee.id for employee in GOLDEN.employees if employee.id != "E4"]
+    fewest, shared, even = (options[objective] for objective in Objective)
+    assert fewest[0] <= min(shared[0], even[0])
+    # Not compared with `fewest`: schedules where one person has 4 or 6 changes cost it the same,
+    # so it may return either. Sharing the changes always gets down to 4.
+    assert max(changes_of(e, shared[1]) for e in team) <= 4
+    assert sum(longest_day(even[1], e) for e in team) < sum(longest_day(fewest[1], e) for e in team)
+
+
+def test_a_second_solve_stays_close_to_the_current_schedule() -> None:
+    first = solve(with_absence("E1", Day.MONDAY, Day.TUESDAY))
+    current = schedule_of(first)
+    request = with_absence("E1", Day.MONDAY, Day.TUESDAY, current=current)
+    again = solve(request)
+    # Same hours: those lost to the absence are still counted from the reference.
+    assert schedule_of(again) == current
+    assert again.changed_slots == 0
+
+
 def test_a_mandatory_rule_is_enforced() -> None:
     request = with_rule(
         employee_id="E5", type="not_after", time="18:00", priority="mandatory", days=["friday"]
@@ -92,6 +135,17 @@ def test_a_mandatory_rule_is_enforced() -> None:
     schedule = schedule_of(solve(request))
     assert_hard_constraints(request, schedule)
     assert all(to_minutes(s.end) <= to_minutes("18:00") for s in schedule["E5"][Day.FRIDAY])
+
+
+@pytest.mark.parametrize("priority", ["mandatory", "high"])
+def test_an_absence_overrides_a_must_be_present_rule(priority: str) -> None:
+    rule = {"id": "R99", "employee_id": "E1", "type": "must_be_present", "priority": priority}
+    request = with_absence("E1", Day.MONDAY, rules=[{**rule, "days": ["monday", "tuesday"]}])
+    response = solve(request)
+    schedule = schedule_of(response)
+    assert_hard_constraints(request, schedule)
+    assert schedule["E1"][Day.TUESDAY]  # the rule still holds on the other day
+    assert response.unmet_preferences == []
 
 
 def test_an_impossible_problem_is_infeasible() -> None:

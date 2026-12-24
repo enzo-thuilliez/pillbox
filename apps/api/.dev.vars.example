@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development: Cloudflare Access does not run in front of localhost.
+AUTH=none
+# `npm run dev:solver` at the repository root.
+SOLVER_URL=http://localhost:8000

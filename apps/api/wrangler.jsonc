@@ -2,5 +2,26 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "pillbox-api",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-01"
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    // "none" turns authentication off: local development and the public demo only (ADR-006).
+    "AUTH": "access",
+    // Set at deployment (#8). While they are empty, every request is refused.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "SOLVER_URL": ""
+  },
+  // Runs on Cloudflare only: `npm run dev:ai` after `wrangler login`. With `npm run dev`, the
+  // copilot answers `llm_unavailable` and everything else works.
+  "ai": { "binding": "AI", "remote": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pillbox",
+      // Placeholder, so a deployment cannot create the database outside the EU (ADR-005).
+      // Replaced in #8 with the ID given by `wrangler d1 create pillbox --jurisdiction eu`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

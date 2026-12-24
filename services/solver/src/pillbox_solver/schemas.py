@@ -124,12 +124,26 @@ class TeamPreferences(_Model):
     consecutive_rest: bool = True
 
 
+class Objective(StrEnum):
+    """What an option favours. Hard constraints and preferences are the same for all."""
+
+    FEWEST_CHANGES = "fewest_changes"
+    SHARED_CHANGES = "shared_changes"
+    EVEN_DAYS = "even_days"
+
+
 class SolveRequest(_Model):
     week: Week
+    objective: Objective = Objective.FEWEST_CHANGES
     employees: list[Employee] = Field(min_length=1, max_length=50)
     rules: list[Rule] = Field(default=[], max_length=500)
     reference: WeekSchedule = Field(
-        default={}, description="Schedule in force for this week; the result stays close to it."
+        default={},
+        description="Usual schedule; tells how many hours an absence takes off the contract.",
+    )
+    current: WeekSchedule | None = Field(
+        default=None,
+        description="Schedule the result stays close to, when it is no longer the reference.",
     )
     team_preferences: TeamPreferences = TeamPreferences()
 
@@ -144,6 +158,8 @@ class SolveRequest(_Model):
             raise ValueError("a rule targets an unknown employee")
         if not self.reference.keys() <= employee_ids:
             raise ValueError("the reference schedule has an unknown employee")
+        if self.current is not None and not self.current.keys() <= employee_ids:
+            raise ValueError("the current schedule has an unknown employee")
         return self
 
 

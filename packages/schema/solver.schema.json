@@ -10,6 +10,14 @@
           "B"
         ]
       },
+      "objective": {
+        "type": "string",
+        "enum": [
+          "fewest_changes",
+          "shared_changes",
+          "even_days"
+        ]
+      },
       "employees": {
         "minItems": 1,
         "maxItems": 50,
@@ -522,6 +530,55 @@
           }
         }
       },
+      "current": {
+        "anyOf": [
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^E[0-9]+$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday"
+                ]
+              },
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[03]0$"
+                    },
+                    "end": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[03]0$"
+                    }
+                  },
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "team_preferences": {
         "type": "object",
         "properties": {
@@ -549,9 +606,11 @@
     },
     "required": [
       "week",
+      "objective",
       "employees",
       "rules",
       "reference",
+      "current",
       "team_preferences"
     ],
     "additionalProperties": false

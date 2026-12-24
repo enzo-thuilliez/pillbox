@@ -109,3 +109,16 @@ ones, supersede them instead.
 - **Consequences:** The LLM never reads a known name. A misspelled name, or that of someone
   outside the team, is not recognized and does reach Workers AI. The model is
   `gemma-4-26b-a4b-it`: function calling, no data retention, within the free allocation.
+
+## ADR-012: Options apply to dated weeks, never to the reference schedule
+
+- **Status:** accepted (2026-12-23)
+- **Context:** An absence has dates; the reference schedule is a two-week pattern. Contract hours
+  are a hard constraint, so no schedule ever contains overtime and a "no overtime" objective
+  would change nothing.
+- **Decision:** A date maps to week A or B through one known week A. Applying an option stores a
+  new version of that dated week, and undo deletes the latest version. The three objectives are
+  fewest changes, changes shared between people, and shorter longest days. The API applies only
+  what the solver proposed, by objective: the client cannot send a schedule.
+- **Consequences:** The pattern stays intact when the absence ends. After an option is applied,
+  the solver stays close to the applied schedule but still counts hours from the reference.

@@ -93,6 +93,7 @@ test("a week starts from the reference and lists the days away", async () => {
     },
     absent_days: { [sam]: ["monday"], [packer]: ["monday"] },
     absent_hours: {},
+    extra_hours: {},
     applied: false,
   });
 });
@@ -286,4 +287,31 @@ test("a few hours away leave the rest of the day", async () => {
   await call("POST", `${options}/fewest_changes`);
   expect((await call("POST", `${options}/fewest_changes/apply`)).status).toBe(200);
   expect((await week()).schedule).toMatchObject({ [packer]: { tuesday: rest } });
+});
+
+test("accepted hours hold for one week, add up, and stop at the legal limit", async () => {
+  const path = `/weeks/${MONDAY}/extra-hours`;
+  const accept = (extra_hours: number) => call("POST", path, [{ employee_id: sam, extra_hours }]);
+  solverAnswers({ schedule: { [sam]: { tuesday: MORNING } } });
+  await call("POST", `${options}/fewest_changes`);
+  expect(sentToSolver().employees[0]?.extra_hours).toBe(0);
+
+  expect((await accept(2)).status).toBe(200);
+  // The option was computed for fewer hours.
+  expect((await call("POST", `${options}/fewest_changes/apply`)).status).toBe(409);
+  expect(await (await accept(1.5)).json()).toMatchObject({ extra_hours: { [sam]: 3.5 } });
+  solverAnswers({});
+  await call("POST", `${options}/fewest_changes`);
+  expect(sentToSolver().employees[0]?.extra_hours).toBe(3.5);
+  const other = await (await call("GET", "/weeks/2026-03-23")).json<WeekPlan>();
+  expect(other.extra_hours).toEqual({});
+
+  // 20 hours, minus the 4 of the Monday away, plus 3.5: 28.5 more would make 48.
+  expect((await accept(29)).status).toBe(409);
+  expect((await accept(28.5)).status).toBe(200);
+  expect((await accept(0.25)).status).toBe(400);
+  expect((await call("POST", path, [{ employee_id: "E999", extra_hours: 1 }])).status).toBe(400);
+
+  expect((await call("DELETE", `${path}/${sam}`)).status).toBe(204);
+  expect((await week()).extra_hours).toEqual({});
 });

@@ -161,3 +161,15 @@ ones, supersede them instead.
 - **Consequences:** Real data is never one setting away from the public: another Worker and
   another database hold it. Visitors see each other's changes until the reset. The demo shares the
   solver, so heavy use would slow the pharmacy down.
+
+## ADR-016: Extra hours are the user's decision, for one week
+
+- **Status:** accepted (2026-12-24), completes ADR-012 and ADR-013
+- **Context:** A week may have no schedule within the contracts. The app says how many more hours
+  would unblock it, but there was no way to grant them short of changing the contract.
+- **Decision:** The user accepts the hours the app names, in one click. They are stored for that
+  dated week and sent to the solver as a separate field. Contract hours stay a hard constraint:
+  the solver works exactly the contract plus the accepted hours, and never adds any by itself.
+  Neither the suggestion nor the API goes over 48 hours in a week, the legal limit in France.
+- **Consequences:** Overtime only exists where someone accepted it, and shows on the week. The
+  other legal limits, such as 10 hours a day and 44 on average over 12 weeks, are not checked.

@@ -48,6 +48,7 @@ beforeEach(() => {
     schedule: { E1: { monday: morning }, E2: { tuesday: morning } },
     absent_days: {},
     absent_hours: {},
+    extra_hours: {},
     applied: false,
   };
   const week = `/api/weeks/${monday}`;
@@ -208,6 +209,19 @@ test("a week without any schedule says what blocks it", async () => {
   render(<App />);
   await click("Proposer des plannings");
   await screen.findByText("Faire travailler Lou 4 h de plus que prévu");
+
+  // Accepting the hours computes again at once.
+  routes[`POST ${week}/extra-hours`] = (body) => {
+    expect(JSON.parse(body)).toEqual([{ employee_id: "E2", extra_hours: 4 }]);
+    plan = { ...plan, extra_hours: { E2: 4 } };
+    return plan;
+  };
+  routes[`POST ${week}/options/fewest_changes`] = () =>
+    option("fewest_changes", { E1: {}, E2: { tuesday: evening } });
+  await click("Accepter ces heures pour cette semaine");
+  await screen.findByText(/journées? modifiées? pour/);
+  expect(screen.getByText(/^Lou : 4 h de plus/)).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Ce qui bloque" })).toBeNull();
 });
 
 test("the first visit asks whether the week is A or B", async () => {

@@ -14,12 +14,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AbsenceForm } from "./AbsenceForm";
 import {
   ApiError,
+  acceptHours,
   addAbsence,
   addPeak,
   addSwap,
   applyOption,
   askOption,
   deleteAbsence,
+  deleteHours,
   deletePeak,
   deleteSwap,
   explainWeek,
@@ -36,7 +38,7 @@ import { Copilot } from "./Copilot";
 import { addDays, currentMonday, formatLongDate } from "./dates";
 import { isDemo } from "./demo";
 import { describeAbsence, describePeak, describeSwap } from "./events";
-import { NoSchedule } from "./NoSchedule";
+import { formatExtra, NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { PeakForm } from "./PeakForm";
 import { ScheduleTable } from "./ScheduleTable";
@@ -92,10 +94,13 @@ interface Blockers {
   rules: Rule[];
 }
 
+const ERRORS: Record<string, string> = {
+  option_outdated:
+    "Les absences, les renforts, les échanges ou les heures ont changé depuis cette proposition. Relancez le calcul.",
+  weekly_limit: "Quelqu'un dépasserait 48 h dans la semaine, la limite légale.",
+};
 const errorMessage = (error: unknown) =>
-  error instanceof ApiError && error.code === "option_outdated"
-    ? "Les absences, les renforts ou les échanges ont changé depuis cette proposition. Relancez le calcul."
-    : "L'opération a échoué. Réessayez.";
+  (error instanceof ApiError && ERRORS[error.code]) || "L'opération a échoué. Réessayez.";
 
 function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: boolean }) {
   const [data, setData] = useState<Data>();
@@ -140,7 +145,10 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     setSelected(undefined);
   }
 
-  /** Runs a change, then shows the week as it now is, without the options computed before. */
+  /**
+   * Runs a change, then shows the week as it now is, without the options computed before. Tells
+   * whether it worked.
+   */
   async function change(action: () => Promise<unknown>) {
     setError(undefined);
     setBusy(true);
@@ -148,8 +156,10 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
       await action();
       clearOptions();
       await load();
+      return true;
     } catch (cause) {
       setError(errorMessage(cause));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -182,6 +192,10 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     const solved = answers.filter((answer) => typeof answer === "object");
     if (solved.length > 0 && solved.every(({ schedule }) => !schedule)) await explain();
     setBusy(false);
+  }
+
+  async function acceptAndPropose({ hours }: Explanation) {
+    if (await change(() => acceptHours(monday, hours))) await propose();
   }
 
   const mustPropose = useRef(proposeAtOnce);
@@ -242,6 +256,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
       nameOf(swap.other_employee_id) &&
       (inWeek(swap.date) || inWeek(swap.other_date)),
   );
+  const extra = Object.entries(plan.extra_hours).filter(([id]) => nameOf(id));
   // Packers have fixed hours: the solver does not place them.
   const swappable = employees.filter(({ role }) => role !== "packer");
   const choice = selected && options[selected];
@@ -286,6 +301,26 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
                     aria-label={`Supprimer le renfort ${describePeak(peak)}`}
                     disabled={busy}
                     onClick={() => change(() => deletePeak(peak.id))}
+                  >
+                    Supprimer
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {extra.length > 0 && (
+          <>
+            <h2>Heures acceptées cette semaine</h2>
+            <ul>
+              {extra.map(([id, hours]) => (
+                <li key={id}>
+                  {nameOf(id)} : {formatExtra(hours)}
+                  <button
+                    type="button"
+                    aria-label={`Supprimer les heures acceptées de ${nameOf(id)}`}
+                    disabled={busy}
+                    onClick={() => change(() => deleteHours(monday, id))}
                   >
                     Supprimer
                   </button>
@@ -375,7 +410,14 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
       {blockers === "failed" && (
         <p role="alert">Impossible de dire ce qui bloque. Relancez le calcul dans une minute.</p>
       )}
-      {typeof blockers === "object" && <NoSchedule {...blockers} nameOf={nameOf} />}
+      {typeof blockers === "object" && (
+        <NoSchedule
+          {...blockers}
+          nameOf={nameOf}
+          busy={busy}
+          onAcceptHours={() => acceptAndPropose(blockers.explanation)}
+        />
+      )}
 
       {employees.length === 0 ? (
         <p>Aucun employé actif pour le moment.</p>
@@ -388,6 +430,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           monday={monday}
           absentDays={plan.absent_days}
           absentHours={plan.absent_hours}
+          extraHours={plan.extra_hours}
         />
       )}
       {adding === "absence" && (

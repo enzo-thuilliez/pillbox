@@ -6,7 +6,7 @@ since the pharmacist can change them; then contract hours; missing staff comes l
 
 from ortools.sat.python import cp_model
 
-from pillbox_solver.calendar import SLOT_MINUTES, Day, open_slots, to_time
+from pillbox_solver.calendar import SLOT_MINUTES, Day, hours_to_slots, open_slots, to_time
 from pillbox_solver.schemas import (
     BlockingHours,
     BlockingRule,
@@ -20,6 +20,9 @@ from pillbox_solver.schemas import (
     Status,
 )
 from pillbox_solver.solver import WeekModel
+
+# The most a person may work in one week, by French law: never suggest more.
+MAX_WEEK_SLOTS = hours_to_slots(48)
 
 RULE_PRICE = 1  # per day the rule gives
 HOURS_PRICE = 50  # per half-hour off the contract
@@ -39,9 +42,8 @@ class _RelaxedModel(WeekModel):
         super().__init__(request)
 
     def _require_hours(self, employee: Employee, worked: cp_model.LinearExprT, due: int) -> None:
-        most = sum(len(open_slots(day)) for day in Day)
         short = self.model.new_int_var(0, due, "")
-        over = self.model.new_int_var(0, most, "")
+        over = self.model.new_int_var(0, max(0, MAX_WEEK_SLOTS - due), "")
         self.model.add(worked == due - short + over)
         self.hour_gaps[employee.id] = short, over
         self.cost += [HOURS_PRICE * short, HOURS_PRICE * over]

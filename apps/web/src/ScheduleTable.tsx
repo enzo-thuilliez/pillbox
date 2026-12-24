@@ -27,6 +27,8 @@ interface Props {
   monday?: string;
   absentDays?: Record<string, Day[]>;
   absentHours?: Record<string, AbsentHours[]>;
+  /** Hours accepted for this week, on top of the contract. */
+  extraHours?: Record<string, number>;
   /** The schedule to compare with: the days that differ stand out. */
   before?: WeekSchedule | undefined;
   onEdit?: (employee: Employee, day: Day) => void;
@@ -34,7 +36,7 @@ interface Props {
 
 export function ScheduleTable(props: Props) {
   const { employees, schedule, week, monday, before, onEdit } = props;
-  const { absentDays = {}, absentHours = {} } = props;
+  const { absentDays = {}, absentHours = {}, extraHours = {} } = props;
   return (
     <div className="table-scroll">
       <table>
@@ -100,9 +102,9 @@ export function ScheduleTable(props: Props) {
               })}
               <Total
                 worked={weekHours(schedule, employee.id, absentDays[employee.id])}
-                // An absence takes hours off the contract: there is nothing to compare with.
+                // Absences and accepted hours change what is due this week: there is nothing to compare with.
                 contract={
-                  absentDays[employee.id] || absentHours[employee.id]
+                  absentDays[employee.id] || absentHours[employee.id] || extraHours[employee.id]
                     ? undefined
                     : contractHours(employee, week)
                 }

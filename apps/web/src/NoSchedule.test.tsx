@@ -18,6 +18,8 @@ const show = (explanation: Partial<Explanation>) =>
     <NoSchedule
       explanation={{ ...nothing, ...explanation }}
       rules={[rule]}
+      busy={false}
+      onAcceptHours={() => {}}
       nameOf={(id) => ({ E1: "Sam", E2: "Lou" })[id]}
     />,
   );
@@ -51,6 +53,7 @@ test("says in French what would have to give", () => {
 test("does not invent a cause when none was found", () => {
   show({});
   expect(screen.getByText(/seulement manqué de temps/)).toBeDefined();
+  expect(screen.queryByRole("button")).toBeNull();
   cleanup();
   show({ status: "timeout" });
   expect(screen.getByText(/pas été trouvée à temps/)).toBeDefined();

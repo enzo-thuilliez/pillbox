@@ -15,6 +15,7 @@ const backup: Backup = {
   swaps: {},
   schedule: { A: {}, B: {} },
   cycle: null,
+  extra_hours: [],
   week_versions: [],
 };
 const server = vi.fn<typeof fetch>();

@@ -43,6 +43,12 @@
               "maximum": 60,
               "multipleOf": 0.5
             },
+            "extra_hours": {
+              "type": "number",
+              "minimum": -60,
+              "maximum": 60,
+              "multipleOf": 0.5
+            },
             "absent_days": {
               "type": "array",
               "items": {
@@ -96,6 +102,7 @@
             "id",
             "role",
             "contract_hours",
+            "extra_hours",
             "absent_days",
             "absent_hours"
           ],

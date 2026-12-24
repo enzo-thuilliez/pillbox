@@ -1,5 +1,5 @@
-import type { Absence, Employee, Option, WeekPlan } from "@pillbox/schema";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { Absence, Employee, Option, Peak, WeekPlan } from "@pillbox/schema";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { currentMonday } from "./dates";
@@ -27,6 +27,7 @@ const option = (objective: Option["objective"], schedule: Option["schedule"]): O
 
 let plan: WeekPlan;
 let absences: Absence[];
+let peaks: Peak[];
 /** Answers per "METHOD /path"; a number is an error status with its code. */
 let routes: Record<string, (body: string) => unknown>;
 const calls: string[] = [];
@@ -38,6 +39,7 @@ beforeEach(() => {
   location.hash = "";
   calls.length = 0;
   absences = [];
+  peaks = [];
   plan = {
     monday,
     week: "A",
@@ -49,6 +51,15 @@ beforeEach(() => {
   routes = {
     "GET /api/employees": () => [person("E1", "Sam"), person("E2", "Lou")],
     "GET /api/absences": () => absences,
+    "GET /api/peaks": () => peaks,
+    "POST /api/peaks": (body) => {
+      peaks = [{ id: "P1", ...JSON.parse(body) }];
+      return peaks[0];
+    },
+    "DELETE /api/peaks/P1": () => {
+      peaks = [];
+      return new Response(null, { status: 204 });
+    },
     [`GET ${week}`]: () => plan,
     "POST /api/absences": (body) => {
       absences = [{ id: "A1", ...JSON.parse(body) }];
@@ -135,6 +146,24 @@ test("an option that no longer fits the absences says so", async () => {
   await screen.findByText(/ne répond pas/);
   await click("Appliquer");
   expect((await screen.findByRole("alert")).textContent).toMatch(/Relancez le calcul/);
+});
+
+test("a peak is added to the week, then deleted", async () => {
+  render(<App />);
+  await click("Ajouter un renfort");
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("À"), { target: { value: "15:00" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  await dialog.findByRole("alert"); // it would end before it starts
+  expect(peaks).toEqual([]);
+
+  fireEvent.change(dialog.getByLabelText("À"), { target: { value: "18:30" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  await screen.findByText(/de 16h à 18h30, 4 personnes présentes/);
+  expect(peaks).toEqual([{ id: "P1", date: monday, start: "16:00", end: "18:30", staff: 4 }]);
+
+  fireEvent.click(screen.getByRole("button", { name: /^Supprimer le renfort/ }));
+  await waitFor(() => expect(screen.queryByText("Renforts")).toBeNull());
 });
 
 test("a week without any schedule says what blocks it", async () => {

@@ -1,4 +1,4 @@
-import type { AbsenceInput, Event } from "@pillbox/schema";
+import type { AbsenceInput, Event, PeakInput } from "@pillbox/schema";
 import { formatShortDate } from "./dates";
 import { ABSENCE_LABELS } from "./labels";
 import { formatTime } from "./shifts";
@@ -13,14 +13,18 @@ export function describeAbsence(absence: AbsenceInput, name = "Personne inconnue
   return `${name} : ${ABSENCE_LABELS[type].toLowerCase()}, ${dates}`;
 }
 
+/** "le mar. 5 janv., de 14h à 18h, 4 personnes présentes" */
+export function describePeak({ date, start, end, staff }: PeakInput): string {
+  const people = staff > 1 ? `${staff} personnes présentes` : "1 personne présente";
+  return `le ${formatShortDate(date)}, de ${formatTime(start)} à ${formatTime(end)}, ${people}`;
+}
+
 export function describeEvent(event: Event, nameOf: (id: string) => string | undefined): string {
   switch (event.type) {
     case "absence":
       return describeAbsence(event.data, nameOf(event.data.employee_id));
-    case "peak": {
-      const { date, start, end, staff } = event.data;
-      return `Renfort le ${formatShortDate(date)}, de ${formatTime(start)} à ${formatTime(end)} : ${staff} en même temps`;
-    }
+    case "peak":
+      return `Renfort : ${describePeak(event.data)}`;
     case "swap": {
       const { employee_id, date, other_employee_id, other_date } = event.data;
       return `Échange : ${nameOf(employee_id)} cède le ${formatShortDate(date)}, ${nameOf(other_employee_id)} cède le ${formatShortDate(other_date)}`;

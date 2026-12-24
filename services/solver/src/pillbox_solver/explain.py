@@ -51,7 +51,7 @@ class _RelaxedModel(WeekModel):
     ) -> None:
         missing = self.model.new_int_var(0, minimum, "")
         self.model.add(on_site >= minimum - missing)
-        # From 19:00 two minimums apply to the same slot.
+        # Several minimums may apply to the same slot: closing time, peaks.
         self.missing.setdefault((who, day, slot), []).append(missing)
         self.cost.append(STAFF_PRICE * missing)
 

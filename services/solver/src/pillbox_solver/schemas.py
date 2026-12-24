@@ -114,6 +114,15 @@ Rule = Annotated[
 ]
 
 
+class Peak(_Model):
+    """A one-off need for more staff than the usual minimum. Always met."""
+
+    day: Day
+    start: HalfHour
+    end: HalfHour
+    staff: int = Field(ge=1, le=20)
+
+
 class TeamPreferences(_Model):
     """Pharmacy-wide preferences. Hard constraints are deliberately not listed: they are
     always on."""
@@ -145,6 +154,7 @@ class SolveRequest(_Model):
         default=None,
         description="Schedule the result stays close to, when it is no longer the reference.",
     )
+    peaks: list[Peak] = Field(default=[], max_length=100)
     team_preferences: TeamPreferences = TeamPreferences()
 
     @model_validator(mode="after")

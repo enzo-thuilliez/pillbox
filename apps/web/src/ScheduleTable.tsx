@@ -94,7 +94,7 @@ export function ScheduleTable(props: Props) {
                 );
               })}
               <Total
-                worked={weekHours(schedule, employee.id)}
+                worked={weekHours(schedule, employee.id, absentDays[employee.id])}
                 // An absence takes hours off the contract: there is nothing to compare with.
                 contract={absentDays[employee.id] ? undefined : contractHours(employee, week)}
               />

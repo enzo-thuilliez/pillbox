@@ -73,12 +73,12 @@ async function callTools(
     MODEL,
     {
       messages: [
-        { role: "system", content: systemPrompt(now, draft) },
-        { role: "user", content: text },
+        { role: "system" as const, content: systemPrompt(now, draft) },
+        { role: "user" as const, content: text },
       ],
       tools: eventTools
         .filter((tool) => !draft || tool.name === draft.type)
-        .map((tool) => ({ type: "function", function: tool })),
+        .map((tool) => ({ type: "function" as const, function: tool })),
       temperature: 0,
       max_completion_tokens: 500,
       chat_template_kwargs: { enable_thinking: false },

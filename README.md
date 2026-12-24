@@ -66,7 +66,7 @@ schedule comes from the solver
 
 ### Does the copilot understand?
 
-[`evals/`](evals) holds 34 requests in French with the expected event, run against the real model.
+[`evals/`](evals) holds 35 requests in French with the expected event, run against the real model.
 No score yet: it needs the Cloudflare account that comes with
 [#8](https://github.com/enzo-thuilliez/pillbox/issues/8).
 

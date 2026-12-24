@@ -14,9 +14,9 @@ copilot turns "Sam is sick until Thursday" into feasible options you pick with o
 
 </div>
 
-> **Status: M0, foundations.** Rewrite of a production prototype used daily by an independent
-> pharmacy in France. Docs, decisions and the issue → PR workflow are in place; code starts with
-> the monorepo scaffold. See the [roadmap](https://github.com/enzo-thuilliez/pillbox/milestones).
+> **Status: M1, not deployed yet.** Rewrite of a production prototype used daily by an independent
+> pharmacy in France. The solver, the API and the screens run locally; deployment is next
+> ([#8](https://github.com/enzo-thuilliez/pillbox/issues/8)). See the [roadmap](https://github.com/enzo-thuilliez/pillbox/milestones).
 
 ## Why
 
@@ -45,14 +45,17 @@ IDs like `E3` ([ADR-007](DECISIONS.md#adr-007-pseudonymize-before-any-call-that-
 ## How it works
 
 1. Describe what happened, in plain French.
-2. The copilot asks only for what is missing (how long? half day?).
-3. The solver produces 2–3 schedules with different trade-offs (fewest changes, balanced hours,
-   no overtime).
+2. The copilot asks only for what is missing (until when? for what reason?), and you confirm.
+3. The solver produces up to three schedules with different trade-offs: fewest changes, changes
+   shared between people, shorter days.
 4. You pick one; it is applied, and can be undone.
 
 The LLM never writes a schedule. It extracts structured events and explains results. Every
 schedule comes from the solver
 ([ADR-003](DECISIONS.md#adr-003-the-llm-is-an-interface-never-the-optimizer)).
+
+For now only absences change the schedule: the copilot has events for peaks and swaps, but the
+solver does not apply them yet.
 
 ## Stack
 
@@ -74,6 +77,26 @@ pharmacy's identity appears anywhere in the code or commit messages. Details in
 [DECISIONS.md](DECISIONS.md) (ADR-005 to ADR-008).
 
 ## Development
+
+Needs Node.js 22.19 or later, npm and [uv](https://docs.astral.sh/uv/). First setup, with an invented team:
+
+```sh
+npm ci
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+npm run migrate -w @pillbox/api
+npm run seed -w @pillbox/api
+```
+
+Then, each in its own terminal:
+
+```sh
+npm run dev:solver
+npm run dev:api
+npm run dev:web
+```
+
+The copilot needs a Cloudflare login: replace `npm run dev:api` with
+`npm run dev:ai -w @pillbox/api`. Everything else works without an account.
 
 Humans and coding agents follow the same rules: [AGENTS.md](AGENTS.md) for the workflow and
 hard rules, [DECISIONS.md](DECISIONS.md) for the ADRs, [CONTRIBUTING.md](CONTRIBUTING.md) for

@@ -4,6 +4,7 @@ import type {
   Cycle,
   Day,
   Employee,
+  EmployeeInput,
   Objective,
   Option,
   Schedule,
@@ -35,6 +36,10 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 }
 
 export const getEmployees = () => request<Employee[]>("/employees");
+export const addEmployee = (employee: EmployeeInput) =>
+  request<Employee>("/employees", "POST", employee);
+export const putEmployee = (id: string, employee: EmployeeInput) =>
+  request<Employee>(`/employees/${id}`, "PUT", employee);
 
 export const getSchedule = () => request<Schedule>("/schedule");
 export const putDay = (week: Week, employeeId: string, day: Day, shifts: Shift[]) =>

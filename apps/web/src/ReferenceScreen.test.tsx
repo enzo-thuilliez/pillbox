@@ -74,7 +74,7 @@ test("refuses a shift that ends before it starts, without calling the API", asyn
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.change(dialog.getByLabelText("Fin"), { target: { value: "08:00" } });
   fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
-  expect(dialog.getByRole("alert").textContent).toMatch(/finir après son début/);
+  expect((await dialog.findByRole("alert")).textContent).toMatch(/finir après son début/);
   expect(server).toHaveBeenCalledTimes(2);
 });
 
@@ -84,7 +84,7 @@ test("keeps the editor open when saving fails", async () => {
   server.mockResolvedValueOnce(new Response(null, { status: 500 }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
-  await waitFor(() => expect(dialog.getByRole("alert").textContent).toMatch(/a échoué/));
+  expect((await dialog.findByRole("alert")).textContent).toMatch(/a échoué/);
 });
 
 test("says so when the schedule cannot be loaded", async () => {

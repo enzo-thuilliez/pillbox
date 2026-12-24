@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { ReferenceScreen } from "./ReferenceScreen";
+import { TeamScreen } from "./TeamScreen";
 import { WeekScreen } from "./WeekScreen";
 
 const SCREENS = [
   { hash: "#semaine", label: "Semaine", Screen: WeekScreen },
   { hash: "#reference", label: "Planning de référence", Screen: ReferenceScreen },
+  { hash: "#equipe", label: "Équipe", Screen: TeamScreen },
 ];
 
 function onHashChange(notify: () => void) {

@@ -619,6 +619,40 @@
           "additionalProperties": false
         }
       },
+      "trades": {
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "day": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday"
+              ]
+            },
+            "off": {
+              "type": "string",
+              "pattern": "^E[0-9]+$"
+            },
+            "on": {
+              "type": "string",
+              "pattern": "^E[0-9]+$"
+            }
+          },
+          "required": [
+            "day",
+            "off",
+            "on"
+          ],
+          "additionalProperties": false
+        }
+      },
       "team_preferences": {
         "type": "object",
         "properties": {
@@ -652,6 +686,7 @@
       "reference",
       "current",
       "peaks",
+      "trades",
       "team_preferences"
     ],
     "additionalProperties": false

@@ -23,6 +23,7 @@ test("each event type requires its own fields", () => {
   expect(valid("swap", peak)).toBe(false);
   expect(valid("peak", { ...peak, end: "17:00" })).toBe(false);
   expect(valid("swap", { ...swap, other_employee_id: "E1" })).toBe(false);
+  expect(valid("swap", { ...swap, other_date: swap.date })).toBe(false);
 });
 
 test("an event names employees by ID only (ADR-007)", () => {

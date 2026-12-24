@@ -11,6 +11,7 @@ import { copilot } from "./copilot";
 import type { AppEnv } from "./env";
 import { keyOf, resourceRoutes } from "./resource";
 import { schedule } from "./schedule";
+import { swaps } from "./swaps";
 import { cycle, weeks } from "./weeks";
 
 const employees = resourceRoutes({
@@ -63,6 +64,7 @@ const app = new Hono<AppEnv>()
   .route("/rules", rules)
   .route("/absences", absences)
   .route("/peaks", peaks)
+  .route("/swaps", swaps)
   .route("/schedule", schedule)
   .route("/copilot", copilot)
   .route("/cycle", cycle)

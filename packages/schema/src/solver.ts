@@ -46,6 +46,10 @@ export const solveRequestSchema = z.strictObject({
       }),
     )
     .max(100),
+  /** The days of swaps: `off` gives the day away, `on` works instead. */
+  trades: z
+    .array(z.strictObject({ day: daySchema, off: employeeIdSchema, on: employeeIdSchema }))
+    .max(100),
   team_preferences: z.strictObject({
     three_at_opening: z.boolean(),
     peaks: z.boolean(),

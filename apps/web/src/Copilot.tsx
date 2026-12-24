@@ -1,6 +1,6 @@
 import type { Draft, Event } from "@pillbox/schema";
 import { type FormEvent, useState } from "react";
-import { addAbsence, addPeak, askCopilot, getEmployees } from "./api";
+import { ApiError, addAbsence, addPeak, addSwap, askCopilot, getEmployees } from "./api";
 import { addDays, currentMonday, formatLongDate, mondayOf } from "./dates";
 import { describeEvent } from "./events";
 
@@ -14,21 +14,51 @@ interface Props {
   onSaved: (monday: string) => void;
 }
 
-/** What can be saved: swaps are understood, but nothing applies them yet. */
-type Request = Exclude<Event, { type: "swap" }>;
+const CONFIRM = {
+  absence: "Confirmer l'absence",
+  peak: "Confirmer le renfort",
+  swap: "Confirmer l'échange",
+};
 
-const save = (request: Request) =>
-  request.type === "absence" ? addAbsence(request.data) : addPeak(request.data);
+function save(event: Event) {
+  switch (event.type) {
+    case "absence":
+      return addAbsence(event.data);
+    case "peak":
+      return addPeak(event.data);
+    case "swap":
+      return addSwap(event.data);
+  }
+}
 
-const lastDay = ({ type, data }: Request) => (type === "absence" ? data.end_date : data.date);
+/** The first and last days a request changes. */
+function daysOf({ type, data }: Event): [first: string, last: string] {
+  switch (type) {
+    case "absence":
+      return [data.start_date, data.end_date];
+    case "peak":
+      return [data.date, data.date];
+    case "swap":
+      return data.date < data.other_date
+        ? [data.date, data.other_date]
+        : [data.other_date, data.date];
+  }
+}
+
+/** What is left to plan after the first week. */
+function reminder(event: Event, monday: string): string {
+  const [, last] = daysOf(event);
+  if (last <= addDays(monday, 6)) return "";
+  return event.type === "swap"
+    ? ` L'échange touche aussi la semaine du ${formatLongDate(mondayOf(last))} : pensez à la replanifier.`
+    : " L'absence continue après : pensez aux semaines suivantes.";
+}
 
 /** The first week still to plan: an absence may have started in a past one. */
-function weekToPlan(request: Request): string {
-  if (request.type === "peak") return mondayOf(request.data.date);
-  const { start_date, end_date } = request.data;
-  const first = mondayOf(start_date);
+function weekToPlan(event: Event): string {
+  const [first, last] = daysOf(event);
   const current = currentMonday();
-  return first < current && end_date >= current ? current : first;
+  return mondayOf(first) < current && last >= current ? current : mondayOf(first);
 }
 
 /** Turns a sentence into an event. Nothing is saved until the user confirms it. */
@@ -76,23 +106,24 @@ export function Copilot({ onSaved }: Props) {
     setBusy(false);
   }
 
-  async function confirm(request: Request) {
+  async function confirm(request: Event) {
     setError(undefined);
     setBusy(true);
     try {
       await save(request);
       const monday = weekToPlan(request);
-      const continues = lastDay(request) > addDays(monday, 6);
       say(
         "copilot",
-        `C'est enregistré. Voici des propositions pour la semaine du ${formatLongDate(monday)}.${
-          continues ? " L'absence continue après : pensez aux semaines suivantes." : ""
-        }`,
+        `C'est enregistré. Voici des propositions pour la semaine du ${formatLongDate(monday)}.${reminder(request, monday)}`,
       );
       forget();
       onSaved(monday);
-    } catch {
-      setError("L'enregistrement a échoué. Réessayez.");
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError && cause.code === "fixed_hours"
+          ? "Un·e conditionneur·euse a des horaires fixes : cet échange n'est pas possible."
+          : "L'enregistrement a échoué. Réessayez.",
+      );
     }
     setBusy(false);
   }
@@ -109,19 +140,16 @@ export function Copilot({ onSaved }: Props) {
           ))}
         </div>
       )}
-      {event?.type === "swap" && (
-        <p>Les échanges ne sont pas encore pris en compte dans les plannings.</p>
-      )}
       {draft && (
         <div className="row confirm">
-          {event && event.type !== "swap" && (
+          {event && (
             <button
               type="button"
               className="primary"
               disabled={busy}
               onClick={() => confirm(event)}
             >
-              {event.type === "absence" ? "Confirmer l'absence" : "Confirmer le renfort"}
+              {CONFIRM[event.type]}
             </button>
           )}
           <button type="button" disabled={busy} onClick={forget}>

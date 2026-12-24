@@ -15,7 +15,6 @@ export const daySchema = z.enum([
 ]);
 export type Day = z.infer<typeof daySchema>;
 
-/** Time of day on the solver's 30-minute grid. */
 /** Weekday opening hours. The solver knows the exact ones, Saturday included. */
 export const OPENING = "08:30";
 export const CLOSING = "19:30";
@@ -24,6 +23,7 @@ export const openDateSchema = z.iso
   .date()
   .refine((date) => new Date(date).getUTCDay() !== 0, "the pharmacy is closed on Sundays");
 
+/** Time of day on the solver's 30-minute grid. */
 export const halfHourSchema = z.string().regex(/^([01][0-9]|2[0-3]):[03]0$/);
 
 /** Pseudonymous ID: the only thing about an employee that may leave the API (ADR-007). */

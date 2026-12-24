@@ -165,6 +165,32 @@ def test_a_peak_gets_its_staff() -> None:
     assert fewest_on_site(schedule) >= 6
 
 
+def test_a_trade_moves_the_day_and_keeps_contract_hours() -> None:
+    # E4 works on Monday and E3 does not; E3 works on Saturday and E4 does not.
+    assert GOLDEN.reference["E4"][Day.MONDAY] and GOLDEN.reference["E3"][Day.SATURDAY]
+    assert not GOLDEN.reference["E3"].get(Day.MONDAY)
+    assert not GOLDEN.reference["E4"].get(Day.SATURDAY)
+    trades = [
+        {"day": "monday", "off": "E4", "on": "E3"},
+        {"day": "saturday", "off": "E3", "on": "E4"},
+    ]
+    request = changed(trades=trades, rules=[])
+    response = solve(request)
+    assert response.schedule is not None
+    schedule = response.schedule
+    assert_hard_constraints(request, schedule)
+    assert schedule["E3"][Day.MONDAY] and not schedule["E4"][Day.MONDAY]
+    assert schedule["E4"][Day.SATURDAY] and not schedule["E3"][Day.SATURDAY]
+
+
+def test_an_absence_overrides_a_trade() -> None:
+    request = with_absence("E5", Day.MONDAY, trades=[{"day": "monday", "off": "E4", "on": "E5"}])
+    response = solve(request)
+    assert response.schedule is not None
+    assert not response.schedule["E4"][Day.MONDAY]
+    assert not response.schedule["E5"][Day.MONDAY]
+
+
 def test_an_impossible_problem_is_infeasible() -> None:
     technicians = [e.model_dump() for e in GOLDEN.employees if e.role is not Role.PHARMACIST]
     response = solve(changed(employees=technicians, rules=[], reference={}))
@@ -187,9 +213,16 @@ def test_an_unmet_preference_is_reported_with_a_reason() -> None:
         {"employees": [{"id": "Sam", "role": "technician", "contract_hours": 35}]},
         {"employees": [{"id": "E1", "role": "technician", "contract_hours": 35, "name": "Sam"}]},
         {"rules": [{"id": "R1", "employee_id": "E404", "type": "day_off", "priority": "low"}]},
+        {"trades": [{"day": "monday", "off": "E1", "on": "E404"}]},
         {"hard_constraints": {"pharmacist_present": False}},
     ],
-    ids=["name as id", "name field", "unknown employee", "lifted hard constraint"],
+    ids=[
+        "name as id",
+        "name field",
+        "unknown employee",
+        "unknown employee in a trade",
+        "lifted hard constraint",
+    ],
 )
 def test_the_api_rejects(change: dict[str, Any]) -> None:
     body = GOLDEN.model_dump(mode="json") | change

@@ -92,6 +92,7 @@ class WeekModel:
             for day in Day:
                 self._add_shifts(employee, day)
             self._add_contract_hours(employee)
+        self._add_trades()
         self._add_coverage()
         for rule in request.rules:
             self._add_rule(rule)
@@ -152,6 +153,13 @@ class WeekModel:
 
     def _require_hours(self, employee: Employee, worked: cp_model.LinearExprT, due: int) -> None:
         self.model.add(worked == due)
+
+    def _add_trades(self) -> None:
+        for trade in self.request.trades:
+            for k in SHIFTS_PER_DAY:
+                self.model.add(self.present[trade.off, trade.day, k] == 0)
+            if trade.day not in self.employees[trade.on].absent_days:  # an absence wins
+                self.model.add(self.present[trade.on, trade.day, 0] == 1)
 
     def _add_coverage(self) -> None:
         pharmacists = [e.id for e in self.request.employees if e.role is Role.PHARMACIST]

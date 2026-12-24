@@ -25,9 +25,13 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (url, init) => {
-      if (url === "/api/employees") return Response.json([{ id: "E1", name: "Sam" }]);
+      if (url === "/api/employees")
+        return Response.json([
+          { id: "E1", name: "Sam" },
+          { id: "E2", name: "Lou" },
+        ]);
       const body = JSON.parse(String(init?.body));
-      if (url === "/api/absences" || url === "/api/peaks") {
+      if (url !== "/api/copilot") {
         saved.push(body);
         return Response.json({ id: "A1", ...body });
       }
@@ -94,18 +98,27 @@ test("a peak is saved once confirmed", async () => {
   expect(onSaved).toHaveBeenCalledWith(addDays(monday, 7));
 });
 
-test("a swap is understood but cannot be confirmed", async () => {
+test("a swap over two weeks opens the first one and mentions the other", async () => {
   const data = {
     employee_id: "E1",
-    date: addDays(monday, 1),
+    date: addDays(monday, 15),
     other_employee_id: "E2",
-    other_date: addDays(monday, 2),
+    other_date: addDays(monday, 8),
   };
   replies = [{ event: { type: "swap", data } }];
   render(<Copilot onSaved={onSaved} />);
   send("Sam échange avec Lou");
-  await screen.findByText(/pas encore pris en compte/);
-  expect(screen.queryByRole("button", { name: /^Confirmer/ })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Confirmer l'échange" }));
+  await screen.findByText(/L'échange touche aussi la semaine du/);
+  expect(saved).toEqual([data]);
+  expect(onSaved).toHaveBeenCalledWith(addDays(monday, 7));
+});
+
+test("a request can be dropped before it is confirmed", async () => {
+  replies = [{ event: { type: "absence", data: absence } }];
+  render(<Copilot onSaved={onSaved} />);
+  send("Sam est malade");
+  await screen.findByRole("button", { name: "Confirmer l'absence" });
 
   fireEvent.click(screen.getByRole("button", { name: "Abandonner cette demande" }));
   replies = [{ question: "Qui est absent ?" }];

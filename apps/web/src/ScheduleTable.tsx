@@ -1,24 +1,47 @@
-import { type Day, daySchema, type Employee, type Schedule, type Week } from "@pillbox/schema";
+import {
+  type Day,
+  daySchema,
+  type Employee,
+  type Shift,
+  type Week,
+  type WeekSchedule,
+} from "@pillbox/schema";
+import { addDays } from "./dates";
 import { DAY_LABELS, ROLE_LABELS } from "./labels";
-import { contractHours, formatHours, formatTime, splitDay, weekHours } from "./shifts";
+import {
+  contractHours,
+  formatHours,
+  formatShift,
+  formatShifts,
+  sameShifts,
+  splitDay,
+  weekHours,
+} from "./shifts";
 
 interface Props {
   employees: Employee[];
-  schedule: Schedule;
+  schedule: WeekSchedule;
   week: Week;
-  onEdit: (employee: Employee, day: Day) => void;
+  /** The Monday of a dated week, to show the dates. */
+  monday?: string;
+  absentDays?: Record<string, Day[]>;
+  /** The schedule to compare with: the days that differ stand out. */
+  before?: WeekSchedule | undefined;
+  onEdit?: (employee: Employee, day: Day) => void;
 }
 
-export function ScheduleTable({ employees, schedule, week, onEdit }: Props) {
+export function ScheduleTable(props: Props) {
+  const { employees, schedule, week, monday, absentDays = {}, before, onEdit } = props;
   return (
     <div className="table-scroll">
       <table>
         <thead>
           <tr>
             <th scope="col">Employé</th>
-            {daySchema.options.map((day) => (
+            {daySchema.options.map((day, index) => (
               <th key={day} scope="col">
                 {DAY_LABELS[day]}
+                {monday && ` ${Number(addDays(monday, index).slice(8))}`}
                 <span className="halves" aria-hidden="true">
                   <span>Matin</span>
                   <span>Après-midi</span>
@@ -35,18 +58,45 @@ export function ScheduleTable({ employees, schedule, week, onEdit }: Props) {
                 {employee.name}
                 <span className={`role ${employee.role}`}>{ROLE_LABELS[employee.role]}</span>
               </th>
-              {daySchema.options.map((day) => (
-                <td key={day}>
-                  <DayCell
-                    label={`Modifier ${employee.name}, ${DAY_LABELS[day].toLowerCase()}`}
-                    shifts={schedule[week][employee.id]?.[day]}
-                    onClick={() => onEdit(employee, day)}
-                  />
-                </td>
-              ))}
+              {daySchema.options.map((day) => {
+                const shifts = schedule[employee.id]?.[day] ?? [];
+                if (absentDays[employee.id]?.includes(day)) {
+                  return (
+                    <td key={day} className="absent">
+                      Absent·e
+                    </td>
+                  );
+                }
+                if (onEdit) {
+                  const label = `Modifier ${employee.name}, ${DAY_LABELS[day].toLowerCase()}`;
+                  return (
+                    <td key={day}>
+                      <button
+                        type="button"
+                        className="day"
+                        aria-label={`${label} : ${formatShifts(shifts)}`}
+                        onClick={() => onEdit(employee, day)}
+                      >
+                        <Halves shifts={shifts} />
+                      </button>
+                    </td>
+                  );
+                }
+                const previous = before?.[employee.id]?.[day] ?? [];
+                const changed = before !== undefined && !sameShifts(previous, shifts);
+                return (
+                  <td key={day} className={changed ? "changed" : undefined}>
+                    <div className="day">
+                      <Halves shifts={shifts} />
+                    </div>
+                    {changed && <small>avant : {formatShifts(previous)}</small>}
+                  </td>
+                );
+              })}
               <Total
-                worked={weekHours(schedule, week, employee.id)}
-                contract={contractHours(employee, week)}
+                worked={weekHours(schedule, employee.id)}
+                // An absence takes hours off the contract: there is nothing to compare with.
+                contract={absentDays[employee.id] ? undefined : contractHours(employee, week)}
               />
             </tr>
           ))}
@@ -56,32 +106,22 @@ export function ScheduleTable({ employees, schedule, week, onEdit }: Props) {
   );
 }
 
-function DayCell({
-  label,
-  shifts,
-  onClick,
-}: {
-  label: string;
-  shifts: Parameters<typeof splitDay>[0];
-  onClick: () => void;
-}) {
-  const [morning, afternoon] = splitDay(shifts).map(
-    (shift) => shift && `${formatTime(shift.start)} – ${formatTime(shift.end)}`,
-  );
-  const content = [morning, afternoon].filter(Boolean).join(", ") || "repos";
+function Halves({ shifts }: { shifts: Shift[] }) {
+  const [morning, afternoon] = splitDay(shifts);
   return (
-    <button type="button" className="day" aria-label={`${label} : ${content}`} onClick={onClick}>
-      <span className={morning && "shift"}>{morning}</span>
-      <span className={afternoon && "shift"}>{afternoon}</span>
-    </button>
+    <>
+      <span className={morning && "shift"}>{morning && formatShift(morning)}</span>
+      <span className={afternoon && "shift"}>{afternoon && formatShift(afternoon)}</span>
+    </>
   );
 }
 
-function Total({ worked, contract }: { worked: number; contract: number }) {
+function Total({ worked, contract }: { worked: number; contract: number | undefined }) {
+  const differs = contract !== undefined && worked !== contract;
   return (
-    <td className={worked === contract ? "total" : "total off-contract"}>
+    <td className={differs ? "total off-contract" : "total"}>
       {formatHours(worked)}
-      {worked !== contract && <small>contrat : {formatHours(contract)}</small>}
+      {differs && <small>contrat : {formatHours(contract)}</small>}
     </td>
   );
 }

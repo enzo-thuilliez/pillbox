@@ -1,7 +1,7 @@
 import type { Employee, Schedule } from "@pillbox/schema";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { App } from "./App";
+import { ReferenceScreen } from "./ReferenceScreen";
 
 const employee: Employee = {
   id: "E1",
@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 test("shows active employees and switches between weeks A and B", async () => {
-  render(<App />);
+  render(<ReferenceScreen />);
   await screen.findByRole("button", { name: "Modifier Sam, lundi : 8h30 – 12h30" });
   expect(screen.queryByText("Lou")).toBeNull();
   expect(screen.getByText("contrat : 8 h")).toBeDefined(); // 4 h planned
@@ -50,7 +50,7 @@ test("shows active employees and switches between weeks A and B", async () => {
 });
 
 test("adds a shift, saves it and updates the total", async () => {
-  render(<App />);
+  render(<ReferenceScreen />);
   fireEvent.click(await screen.findByRole("button", { name: /^Modifier Sam, lundi/ }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Ajouter une vacation" }));
@@ -69,7 +69,7 @@ test("adds a shift, saves it and updates the total", async () => {
 });
 
 test("refuses a shift that ends before it starts, without calling the API", async () => {
-  render(<App />);
+  render(<ReferenceScreen />);
   fireEvent.click(await screen.findByRole("button", { name: /^Modifier Sam, lundi/ }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.change(dialog.getByLabelText("Fin"), { target: { value: "08:00" } });
@@ -79,7 +79,7 @@ test("refuses a shift that ends before it starts, without calling the API", asyn
 });
 
 test("keeps the editor open when saving fails", async () => {
-  render(<App />);
+  render(<ReferenceScreen />);
   fireEvent.click(await screen.findByRole("button", { name: /^Modifier Sam, lundi/ }));
   server.mockResolvedValueOnce(new Response(null, { status: 500 }));
   const dialog = within(screen.getByRole("dialog"));
@@ -89,6 +89,6 @@ test("keeps the editor open when saving fails", async () => {
 
 test("says so when the schedule cannot be loaded", async () => {
   server.mockResolvedValue(new Response(null, { status: 500 }));
-  render(<App />);
+  render(<ReferenceScreen />);
   expect((await screen.findByRole("alert")).textContent).toMatch(/Impossible de charger/);
 });

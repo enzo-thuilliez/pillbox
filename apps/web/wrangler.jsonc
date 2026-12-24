@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-01",
   "pages_build_output_dir": "dist",
   "services": [{ "binding": "API", "service": "pillbox-api" }],
-  // Previews of pull requests have no API (ADR-014).
-  "env": { "preview": { "services": [] } }
+  // The public demo and the previews of pull requests: an invented team only (ADR-015).
+  "env": { "preview": { "services": [{ "binding": "API", "service": "pillbox-api-demo" }] } }
 }

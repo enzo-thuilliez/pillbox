@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "pillbox-api",
-  "main": "src/index.ts",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   // Only reachable through the web app, which Cloudflare Access protects (ADR-014).
   "workers_dev": false,
@@ -26,5 +26,23 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // The public demo: its own Worker and database, an invented team, no Access (ADR-015). It has no
+  // LLM: strangers could use up the daily free allowance the pharmacy's copilot depends on.
+  "env": {
+    "demo": {
+      "name": "pillbox-api-demo",
+      "vars": { "AUTH": "none", "DEMO": "true", "SOLVER_URL": "" },
+      "triggers": { "crons": ["0 3 * * *"] },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "pillbox-demo",
+          // Placeholder, replaced by deploy.yml.
+          "database_id": "00000000-0000-0000-0000-00000000demo",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }

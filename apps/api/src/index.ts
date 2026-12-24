@@ -6,6 +6,7 @@ import { copilot } from "./copilot";
 import type { AppEnv } from "./env";
 import { keyOf, resourceRoutes } from "./resource";
 import { schedule } from "./schedule";
+import { cycle, weeks } from "./weeks";
 
 const employees = resourceRoutes({
   table: "employees",
@@ -49,7 +50,9 @@ const app = new Hono<AppEnv>()
   .route("/rules", rules)
   .route("/absences", absences)
   .route("/schedule", schedule)
-  .route("/copilot", copilot);
+  .route("/copilot", copilot)
+  .route("/cycle", cycle)
+  .route("/weeks", weeks);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

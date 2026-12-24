@@ -23,7 +23,7 @@ evals/            LLM extraction dataset + runner; solver golden cases
 docs/             architecture, privacy, runbooks
 ```
 
-(Layout is created during M0; some folders may not exist yet.)
+(`evals/` arrives with #13; `docs/` does not exist yet.)
 
 ## Hard rules
 
@@ -77,8 +77,7 @@ Project skills live in `.agents/skills/` (shared with Codex, Cursor, Copilot);
 
 ## Code intelligence
 
-There is no code to index yet. Once the monorepo scaffold (#3) lands, index the repo with
-**GitNexus** (code-heavy; the docs are small and live next to the code):
+Index the repo with **GitNexus** (code-heavy; the docs are small and live next to the code):
 
 - Refresh: `gitnexus analyze` at the repo root (the hooks also reindex after commits).
 - Before changing a schema in `packages/schema`, an API contract or a solver input/output

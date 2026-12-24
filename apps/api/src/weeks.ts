@@ -1,0 +1,263 @@
+import {
+  cycleSchema,
+  type Day,
+  daySchema,
+  type Employee,
+  mondaySchema,
+  type Option,
+  objectiveSchema,
+  type Role,
+  type SolveRequest,
+  type SolveResponse,
+  solveRequestSchema,
+  solveResponseSchema,
+  type Week,
+  type WeekPlan,
+  type WeekSchedule,
+} from "@pillbox/schema";
+import { type Context, Hono } from "hono";
+import { z } from "zod";
+import type { AppEnv, Env } from "./env";
+import { readReference } from "./schedule";
+import { validate } from "./validate";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The solver stops after 25 s; the rest is for a free Space waking up. */
+const SOLVER_TIMEOUT_MS = 100_000;
+
+const weekParam = validate("param", z.object({ monday: mondaySchema }));
+const optionParam = validate(
+  "param",
+  z.object({ monday: mondaySchema, objective: objectiveSchema }),
+);
+
+/** Everything known about a dated week. */
+interface WeekState {
+  plan: WeekPlan;
+  reference: WeekSchedule;
+  employees: (Pick<Employee, "id" | "role"> & { contract_hours: number })[];
+}
+
+const dateOf = (monday: string, offset: number) =>
+  new Date(Date.parse(monday) + offset * DAY_MS).toISOString().slice(0, 10);
+
+function weekOf(monday: string, weekAMonday: string): Week {
+  const weeks = Math.round((Date.parse(monday) - Date.parse(weekAMonday)) / (7 * DAY_MS));
+  return weeks % 2 === 0 ? "A" : "B";
+}
+
+/** Null until the cycle is set: the week could be A or B. */
+async function readWeek(db: D1Database, monday: string): Promise<WeekState | null> {
+  const cycle = await db.prepare("SELECT week_a_monday FROM cycle").first<{
+    week_a_monday: string;
+  }>();
+  if (!cycle) return null;
+  const week = weekOf(monday, cycle.week_a_monday);
+  const dates = daySchema.options.map((day, offset) => [day, dateOf(monday, offset)] as const);
+
+  const [reference, version, staff, absences] = await Promise.all([
+    readReference(db),
+    db
+      .prepare("SELECT schedule FROM week_versions WHERE monday = ? ORDER BY id DESC LIMIT 1")
+      .bind(monday)
+      .first<{ schedule: string }>(),
+    db
+      .prepare("SELECT id, role, hours_a, hours_b FROM employees WHERE active = 1 ORDER BY id")
+      .all<{ id: number; role: Role; hours_a: number; hours_b: number }>(),
+    db
+      .prepare(
+        "SELECT employee_id, start_date, end_date FROM absences WHERE start_date <= ? AND end_date >= ?",
+      )
+      .bind(dateOf(monday, daySchema.options.length - 1), monday)
+      .all<{ employee_id: number; start_date: string; end_date: string }>(),
+  ]);
+
+  const absentDays: Record<string, Day[]> = {};
+  for (const [day, date] of dates) {
+    for (const { employee_id, start_date, end_date } of absences.results) {
+      if (date < start_date || date > end_date) continue;
+      const id = `E${employee_id}`;
+      absentDays[id] ??= [];
+      if (!absentDays[id].includes(day)) absentDays[id].push(day);
+    }
+  }
+
+  return {
+    plan: {
+      monday,
+      week,
+      schedule: version ? JSON.parse(version.schedule) : reference[week],
+      absent_days: absentDays,
+      applied: version !== null,
+    },
+    reference: reference[week],
+    employees: staff.results.map(({ id, role, hours_a, hours_b }) => ({
+      id: `E${id}`,
+      role,
+      contract_hours: week === "A" ? hours_a : hours_b,
+    })),
+  };
+}
+
+/** What the solver needs, and nothing else: no name, no note, no date (ADR-007). */
+async function solveRequest(
+  db: D1Database,
+  { plan, reference, employees }: WeekState,
+  objective: SolveRequest["objective"],
+): Promise<SolveRequest> {
+  const placed = employees.filter(({ role }) => role !== "packer");
+  const ids = new Set(placed.map(({ id }) => id));
+  const only = (schedule: WeekSchedule) =>
+    Object.fromEntries(Object.entries(schedule).filter(([id]) => ids.has(id)));
+  const { results: rules } = await db
+    .prepare("SELECT id, employee_id, definition FROM rules WHERE active = 1")
+    .all<{ id: number; employee_id: number; definition: string }>();
+
+  return solveRequestSchema.parse({
+    week: plan.week,
+    objective,
+    employees: placed.map((employee) => ({
+      ...employee,
+      absent_days: plan.absent_days[employee.id] ?? [],
+    })),
+    rules: rules
+      .map((rule) => ({
+        ...JSON.parse(rule.definition),
+        id: `R${rule.id}`,
+        employee_id: `E${rule.employee_id}`,
+      }))
+      .filter((rule) => ids.has(rule.employee_id)),
+    reference: only(reference),
+    current: plan.applied ? only(plan.schedule) : null,
+    team_preferences: {
+      three_at_opening: true,
+      peaks: true,
+      tuesday_meeting: true,
+      consecutive_rest: true,
+    },
+  });
+}
+
+async function callSolver(env: Env, request: SolveRequest): Promise<SolveResponse> {
+  const response = await fetch(`${env.SOLVER_URL}/solve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal: AbortSignal.timeout(SOLVER_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`solver answered ${response.status}`);
+  return solveResponseSchema.parse(await response.json());
+}
+
+/** Packers have fixed hours: the solver ignores them, and they stay as planned unless away. */
+function withPackers(schedule: WeekSchedule, { plan, employees }: WeekState): WeekSchedule {
+  const packers = employees.filter(({ role }) => role === "packer");
+  return {
+    ...schedule,
+    ...Object.fromEntries(
+      packers.map(({ id }) => [
+        id,
+        Object.fromEntries(
+          Object.entries(plan.schedule[id] ?? {}).filter(
+            ([day]) => !plan.absent_days[id]?.includes(day as Day),
+          ),
+        ),
+      ]),
+    ),
+  };
+}
+
+const noCycle = (c: Context) => c.json({ error: "cycle_not_set" }, 409);
+
+export const cycle = new Hono<AppEnv>()
+  .get("/", async (c) => c.json(await c.env.DB.prepare("SELECT week_a_monday FROM cycle").first()))
+  .put("/", validate("json", cycleSchema), async (c) => {
+    const { week_a_monday } = c.req.valid("json");
+    await c.env.DB.prepare(
+      `INSERT INTO cycle (id, week_a_monday) VALUES (1, ?)
+       ON CONFLICT (id) DO UPDATE SET week_a_monday = excluded.week_a_monday`,
+    )
+      .bind(week_a_monday)
+      .run();
+    return c.json({ week_a_monday });
+  });
+
+/** Dated weeks. The reference schedule never changes here. */
+export const weeks = new Hono<AppEnv>()
+  .get("/:monday", weekParam, async (c) => {
+    const state = await readWeek(c.env.DB, c.req.valid("param").monday);
+    return state ? c.json(state.plan) : noCycle(c);
+  })
+
+  // One objective per call, so that the first option shows without waiting for the others.
+  .post("/:monday/options/:objective", optionParam, async (c) => {
+    const { monday, objective } = c.req.valid("param");
+    const state = await readWeek(c.env.DB, monday);
+    if (!state) return noCycle(c);
+    const request = await solveRequest(c.env.DB, state, objective);
+
+    let response: SolveResponse;
+    try {
+      response = await callSolver(c.env, request);
+    } catch (error) {
+      console.error("solver call failed", error instanceof Error ? error.name : "unknown");
+      return c.json({ error: "solver_unavailable" }, 503);
+    }
+
+    const { met_preferences, ...rest } = response;
+    const option: Option = {
+      ...rest,
+      objective,
+      schedule: response.schedule && withPackers(response.schedule, state),
+    };
+    await c.env.DB.prepare(
+      option.schedule
+        ? "INSERT OR REPLACE INTO week_options (monday, objective, schedule) VALUES (?, ?, ?)"
+        : "DELETE FROM week_options WHERE monday = ? AND objective = ?",
+    )
+      .bind(monday, objective, ...(option.schedule ? [JSON.stringify(option.schedule)] : []))
+      .run();
+    return c.json(option);
+  })
+
+  // Applies what the solver proposed, not what the client sends: hard constraints hold.
+  .post("/:monday/options/:objective/apply", optionParam, async (c) => {
+    const { monday, objective } = c.req.valid("param");
+    const { DB } = c.env;
+    const option = await DB.prepare(
+      "SELECT schedule FROM week_options WHERE monday = ? AND objective = ?",
+    )
+      .bind(monday, objective)
+      .first<{ schedule: string }>();
+    const state = await readWeek(DB, monday);
+    if (!state) return noCycle(c);
+
+    // An absence added since then makes the option wrong.
+    const schedule: WeekSchedule | null = option && JSON.parse(option.schedule);
+    const outdated = Object.entries(state.plan.absent_days).some(([id, days]) =>
+      days.some((day) => schedule?.[id]?.[day]?.length),
+    );
+    if (!option || outdated) return c.json({ error: "option_outdated" }, 409);
+
+    await DB.batch([
+      DB.prepare("INSERT INTO week_versions (monday, schedule) VALUES (?, ?)").bind(
+        monday,
+        option.schedule,
+      ),
+      DB.prepare("DELETE FROM week_options WHERE monday = ?").bind(monday),
+    ]);
+    return c.json((await readWeek(DB, monday))?.plan);
+  })
+
+  .post("/:monday/undo", weekParam, async (c) => {
+    const { monday } = c.req.valid("param");
+    const { DB } = c.env;
+    await DB.batch([
+      DB.prepare(
+        "DELETE FROM week_versions WHERE id = (SELECT MAX(id) FROM week_versions WHERE monday = ?)",
+      ).bind(monday),
+      DB.prepare("DELETE FROM week_options WHERE monday = ?").bind(monday),
+    ]);
+    const state = await readWeek(DB, monday);
+    return state ? c.json(state.plan) : noCycle(c);
+  });

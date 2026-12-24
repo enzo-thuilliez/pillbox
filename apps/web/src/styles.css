@@ -36,7 +36,9 @@ h1 {
 }
 
 button,
-select {
+select,
+textarea,
+input:not([type="radio"], [type="checkbox"]) {
   font: inherit;
   color: inherit;
   padding: 0.45rem 0.9rem;
@@ -175,11 +177,12 @@ td {
   border-radius: 0;
 }
 
-.day:hover {
+button.day:hover {
   background: #f4f9f5;
 }
 
 .shift {
+  text-align: center;
   padding: 0.3rem 0.1rem;
   border-radius: 6px;
   color: var(--green-deep);
@@ -229,7 +232,7 @@ dialog::backdrop {
   background: rgb(18 40 28 / 45%);
 }
 
-dialog h2 {
+h2 {
   margin: 0 0 1rem;
   font-size: 1.15rem;
 }
@@ -238,13 +241,13 @@ dialog fieldset {
   display: flex;
   align-items: end;
   gap: 0.75rem;
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0.5rem 0.75rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
 
-.time {
+.field {
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
@@ -259,4 +262,239 @@ dialog fieldset {
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.25rem;
+}
+
+.stacked {
+  display: grid;
+  gap: 1rem;
+}
+
+.stacked h2 {
+  margin: 0;
+}
+
+nav {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+nav a {
+  padding: 0.9rem 0.75rem 0.7rem;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+nav [aria-current] {
+  border-color: var(--green);
+  color: var(--green-deep);
+  font-weight: 600;
+}
+
+.panel {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.panel p {
+  margin: 0 0 0.75rem;
+}
+
+.panel ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.panel li button {
+  margin-left: 0.75rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.option .row {
+  margin-top: auto;
+}
+
+.option.selected {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.absent {
+  color: var(--muted);
+  text-align: center;
+  background: repeating-linear-gradient(-45deg, #f0f3f1 0 6px, #fff 6px 12px);
+}
+
+.changed {
+  background: #fff6da;
+}
+
+.changed .day {
+  background: none;
+}
+
+.changed small {
+  display: block;
+  padding: 0 4px 6px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.list td {
+  padding: 0.5rem 0.75rem;
+  border-left: 0;
+  font-size: 0.9rem;
+}
+
+.list thead th {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+}
+
+.list .notes {
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.section {
+  margin: 1.5rem 0 0.75rem;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
+.panel-head + ul {
+  margin: 0.75rem 0 0;
+}
+
+.rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.rule-actions {
+  display: flex;
+}
+
+.off {
+  color: var(--muted);
+}
+
+.badge {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: #eef1ef;
+}
+
+.badge.mandatory {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+dialog .days {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.ask {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.ask .field {
+  flex: 1;
+}
+
+.messages {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 16rem;
+  margin-bottom: 0.75rem;
+  overflow-y: auto;
+}
+
+.panel .messages p {
+  max-width: 80%;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-radius: 12px;
+}
+
+.messages .user {
+  justify-self: end;
+  color: #fff;
+  background: var(--green);
+}
+
+.messages .copilot {
+  justify-self: start;
+  background: var(--green-soft);
+}
+
+.confirm {
+  margin-bottom: 0.75rem;
 }

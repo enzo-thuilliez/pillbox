@@ -1,0 +1,160 @@
+import type { Absence, Employee, Option, WeekPlan } from "@pillbox/schema";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "./App";
+import { currentMonday } from "./dates";
+
+const monday = currentMonday();
+const morning = [{ start: "08:30", end: "12:30" }];
+const evening = [{ start: "15:00", end: "19:00" }];
+
+const person = (id: string, name: string): Employee => ({
+  id,
+  name,
+  role: "technician",
+  hours_a: 4,
+  hours_b: 4,
+  active: true,
+  notes: "",
+});
+const option = (objective: Option["objective"], schedule: Option["schedule"]): Option => ({
+  objective,
+  status: schedule ? "optimal" : "infeasible",
+  schedule,
+  unmet_preferences: [],
+  changed_slots: 0,
+});
+
+let plan: WeekPlan;
+let absences: Absence[];
+/** Answers per "METHOD /path"; a number is an error status with its code. */
+let routes: Record<string, (body: string) => unknown>;
+const calls: string[] = [];
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  location.hash = "";
+  calls.length = 0;
+  absences = [];
+  plan = {
+    monday,
+    week: "A",
+    schedule: { E1: { monday: morning }, E2: { tuesday: morning } },
+    absent_days: {},
+    applied: false,
+  };
+  const week = `/api/weeks/${monday}`;
+  routes = {
+    "GET /api/employees": () => [person("E1", "Sam"), person("E2", "Lou")],
+    "GET /api/absences": () => absences,
+    [`GET ${week}`]: () => plan,
+    "POST /api/absences": (body) => {
+      absences = [{ id: "A1", ...JSON.parse(body) }];
+      plan = { ...plan, absent_days: { E1: ["monday"] } };
+      return absences[0];
+    },
+    [`POST ${week}/options/fewest_changes`]: () =>
+      option("fewest_changes", { E1: {}, E2: { tuesday: evening } }),
+    [`POST ${week}/options/shared_changes`]: () => option("shared_changes", null),
+    [`POST ${week}/options/even_days`]: () => new Response(null, { status: 503 }),
+    [`POST ${week}/options/fewest_changes/apply`]: () => {
+      plan = { ...plan, schedule: { E1: {}, E2: { tuesday: evening } }, applied: true };
+      return plan;
+    },
+    [`POST ${week}/undo`]: () => {
+      plan = { ...plan, schedule: { E1: {}, E2: { tuesday: morning } }, applied: false };
+      return plan;
+    },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (url, init) => {
+      const key = `${init?.method} ${url}`;
+      calls.push(key);
+      const answer = routes[key]?.(String(init?.body));
+      return answer instanceof Response ? answer : Response.json(answer);
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const click = async (name: string | RegExp) =>
+  fireEvent.click(await screen.findByRole("button", { name }));
+
+test("from an absence to an applied schedule, and back", async () => {
+  render(<App />);
+  await screen.findByText("Personne n'est absent cette semaine.");
+  await click("Ajouter une absence");
+  await click("Enregistrer");
+  await screen.findByText(/^Sam : congés/);
+  expect(screen.getByText("Absent·e")).toBeDefined();
+
+  await click("Proposer des plannings");
+  const card = await screen.findByText("1 journée modifiée pour 1 personne.");
+  expect(card).toBeDefined();
+  expect(screen.getByText(/^Aucun planning possible/)).toBeDefined();
+  expect(await screen.findByText(/ne répond pas/)).toBeDefined();
+  // The table shows the option, and what it replaces.
+  expect(screen.getByText("15h – 19h")).toBeDefined();
+  expect(screen.getByText("avant : 8h30 – 12h30")).toBeDefined();
+
+  await click("Appliquer");
+  await screen.findByText(/planning modifié pour cette semaine/);
+  expect(screen.queryByText(/^avant/)).toBeNull();
+  expect(screen.queryByRole("region", { name: "Propositions" })).toBeNull();
+
+  await click("Annuler la dernière modification");
+  await screen.findByText("8h30 – 12h30");
+});
+
+test("an absence confirmed in the chat gets its options at once", async () => {
+  const data = { employee_id: "E1", type: "sick", start_date: monday, end_date: monday };
+  routes["POST /api/copilot"] = () => ({ event: { type: "absence", data } });
+  render(<App />);
+  await screen.findByText("Personne n'est absent cette semaine.");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sam est malade lundi" } });
+  await click("Envoyer");
+  await click("Confirmer l'absence");
+  await screen.findByText("1 journée modifiée pour 1 personne.");
+  expect(calls.filter((call) => call.includes("/options/"))).toHaveLength(3);
+});
+
+test("an option that no longer fits the absences says so", async () => {
+  routes[`POST /api/weeks/${monday}/options/fewest_changes/apply`] = () =>
+    Response.json({ error: "option_outdated" }, { status: 409 });
+  render(<App />);
+  await click("Proposer des plannings");
+  await screen.findByText(/ne répond pas/);
+  await click("Appliquer");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Relancez le calcul/);
+});
+
+test("the first visit asks whether the week is A or B", async () => {
+  let cycle = "";
+  routes[`GET /api/weeks/${monday}`] = () =>
+    cycle ? plan : Response.json({ error: "cycle_not_set" }, { status: 409 });
+  routes["PUT /api/cycle"] = (body) => {
+    cycle = JSON.parse(body).week_a_monday;
+    return { week_a_monday: cycle };
+  };
+  render(<App />);
+  await click("Semaine B");
+  await screen.findByText("Semaine A"); // what the stub answers once the cycle is set
+  expect((Date.parse(cycle) - Date.parse(monday)) / 86_400_000).toBe(7);
+});
+
+test("the navigation leads to the reference schedule", async () => {
+  routes["GET /api/schedule"] = () => ({ A: plan.schedule, B: {} });
+  render(<App />);
+  const link = within(screen.getByRole("navigation")).getByText("Planning de référence");
+  expect(link.getAttribute("href")).toBe("#reference");
+  location.hash = "#reference";
+  fireEvent(window, new HashChangeEvent("hashchange"));
+  await screen.findByRole("button", { name: "Modifier Sam, lundi : 8h30 – 12h30" });
+});

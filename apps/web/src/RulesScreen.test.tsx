@@ -1,0 +1,130 @@
+import type { Employee, Rule } from "@pillbox/schema";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { RulesScreen } from "./RulesScreen";
+import { describeRule } from "./rules";
+
+const person = (id: string, name: string, active = true): Employee => ({
+  id,
+  name,
+  active,
+  role: "technician",
+  hours_a: 35,
+  hours_b: 35,
+  notes: "",
+});
+const late: Extract<Rule, { type: "not_after" }> = {
+  id: "R1",
+  employee_id: "E1",
+  type: "not_after",
+  time: "18:00",
+  priority: "high",
+  days: ["tuesday", "monday"],
+  week: "A",
+  active: true,
+};
+let rules: Rule[];
+const sent: { method: string; url: string; body: unknown }[] = [];
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  rules = [late];
+  sent.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (url, init) => {
+      const method = init?.method ?? "GET";
+      if (url === "/api/employees") {
+        return Response.json([
+          person("E1", "Sam"),
+          person("E2", "Lou"),
+          person("E3", "Max", false),
+        ]);
+      }
+      if (method === "GET") return Response.json(rules);
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      sent.push({ method, url: String(url), body });
+      const id = method === "POST" ? "R2" : String(url).split("/").at(-1);
+      rules = rules.filter((rule) => rule.id !== id);
+      if (method === "DELETE") return new Response(null, { status: 204 });
+      rules = [...rules, { id, ...body }];
+      return Response.json({ id, ...body });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const sentence = "Ne travaille pas après 18h, lundi et mardi, semaine A";
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+test("rules read as plain French", () => {
+  const { type: _type, time: _time, ...rule } = late;
+  const common = { ...rule, days: [], week: null };
+  expect(describeRule(late)).toBe(sentence);
+  expect(describeRule({ ...common, type: "unavailable", moment: "afternoon" })).toBe(
+    "Indisponible l'après-midi, tous les jours",
+  );
+  expect(describeRule({ ...common, type: "max_daily_hours", hours: 7.5 })).toBe(
+    "Au plus 7,5 h par jour, tous les jours",
+  );
+  expect(describeRule({ ...common, type: "day_off", days: ["friday"] })).toBe(
+    "Ne travaille pas, vendredi",
+  );
+});
+
+test("adds a rule with only the parameter of its type", async () => {
+  render(<RulesScreen />);
+  await screen.findByText(sentence);
+  expect(screen.queryByText("Max")).toBeNull();
+  click("Ajouter une règle pour Lou");
+  fireEvent.change(screen.getByLabelText("Règle"), { target: { value: "max_daily_hours" } });
+  fireEvent.change(screen.getByLabelText("Heures par jour"), { target: { value: "6.5" } });
+  fireEvent.click(screen.getByLabelText("Jeudi"));
+  click("Enregistrer");
+  const lou = within(screen.getByRole("region", { name: "Lou" }));
+  await lou.findByText("Au plus 6,5 h par jour, jeudi");
+  expect(sent).toEqual([
+    {
+      method: "POST",
+      url: "/api/rules",
+      body: {
+        employee_id: "E2",
+        type: "max_daily_hours",
+        hours: 6.5,
+        priority: "mandatory",
+        days: ["thursday"],
+        week: null,
+        active: true,
+      },
+    },
+  ]);
+});
+
+test("switches a rule off, edits it without switching it back on, deletes it", async () => {
+  render(<RulesScreen />);
+  await screen.findByText(sentence);
+  click(`Désactiver : ${sentence}`);
+  await screen.findByText("Désactivée");
+
+  click(`Modifier : ${sentence}`);
+  fireEvent.change(screen.getByLabelText("Heure"), { target: { value: "17:30" } });
+  click("Enregistrer");
+  const edited = sentence.replace("18h", "17h30");
+  await screen.findByText(edited);
+  expect(screen.getByText("Désactivée")).toBeDefined();
+
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  click(`Supprimer : ${edited}`);
+  expect(sent.at(-1)?.method).toBe("PUT");
+  confirm.mockReturnValue(true);
+  click(`Supprimer : ${edited}`);
+  await vi.waitFor(() => expect(screen.queryByText(edited)).toBeNull());
+  expect(sent.at(-1)).toMatchObject({ method: "DELETE", url: "/api/rules/R1" });
+});

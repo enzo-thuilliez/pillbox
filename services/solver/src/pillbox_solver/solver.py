@@ -30,6 +30,7 @@ from pillbox_solver.schemas import (
     Employee,
     MaxDailyHours,
     MustBePresent,
+    Objective,
     Priority,
     Role,
     Rule,
@@ -49,6 +50,9 @@ THREE_AT_OPENING_WEIGHT = 5
 PEAK_WEIGHT = 1
 MEETING_WEIGHT = 10
 REST_WEIGHT = 20
+MOST_CHANGED_WEIGHT = 500
+# Moving one half-hour is two changes: worth it only when it shortens a longest day by itself.
+LONGEST_DAY_WEIGHT = 250
 
 WEEKDAYS = [day for day in Day if day is not Day.SATURDAY]
 CLOSING_FROM = to_minutes("19:00")
@@ -79,7 +83,7 @@ class _WeekModel:
         self.starts: dict[tuple[str, Day, int], cp_model.IntVar] = {}
         self.ends: dict[tuple[str, Day, int], cp_model.IntVar] = {}
         self.works: dict[tuple[str, Day, int], cp_model.IntVar] = {}
-        self.changes: list[cp_model.LinearExprT] = []
+        self.changes: dict[str, list[cp_model.LinearExprT]] = {}
         # Per preference and day, the terms that add up to its violation.
         self.unmet: dict[str, dict[Day, list[cp_model.LinearExprT]]] = {}
 
@@ -92,6 +96,7 @@ class _WeekModel:
             self._add_rule(rule)
         self._add_team_preferences()
         self._add_stability()
+        self._add_objective()
         self.model.minimize(sum(self.cost))
 
     # Hard constraints
@@ -237,16 +242,37 @@ class _WeekModel:
                 self.cost.append(REST_WEIGHT * both)
 
     def _add_stability(self) -> None:
+        current = self.request.reference if self.request.current is None else self.request.current
         for employee in self.request.employees:
-            planned = self.request.reference.get(employee.id, {})
+            planned = current.get(employee.id, {})
+            changes = self.changes[employee.id] = []
             for day in Day:
                 if day in employee.absent_days:
                     continue
                 for slot in open_slots(day):
                     works = self.works[employee.id, day, slot]
                     was_planned = is_covered(planned.get(day, []), slot)
-                    self.changes.append(1 - works if was_planned else works)
-        self.cost += [STABILITY_WEIGHT * change for change in self.changes]
+                    changes.append(1 - works if was_planned else works)
+            self.cost += [STABILITY_WEIGHT * change for change in changes]
+
+    def _add_objective(self) -> None:
+        """What sets this option apart from the others, on top of everything above."""
+        model = self.model
+        match self.request.objective:
+            case Objective.SHARED_CHANGES:
+                most_changed = model.new_int_var(0, sum(len(open_slots(day)) for day in Day), "")
+                for changes in self.changes.values():
+                    model.add(most_changed >= sum(changes))
+                self.cost.append(MOST_CHANGED_WEIGHT * most_changed)
+            case Objective.EVEN_DAYS:
+                for employee in self.employees:
+                    longest_day = model.new_int_var(0, 2 * MAX_SHIFT_SLOTS, "")
+                    for day in Day:
+                        worked = sum(self.works[employee, day, slot] for slot in open_slots(day))
+                        model.add(longest_day >= worked)
+                    self.cost.append(LONGEST_DAY_WEIGHT * longest_day)
+            case Objective.FEWEST_CHANGES:
+                pass
 
     # Solution
 
@@ -270,7 +296,9 @@ class _WeekModel:
             },
             met_preferences=[item.rule_id for item in unmet if item.amount == 0],
             unmet_preferences=[item for item in unmet if item.amount > 0],
-            changed_slots=sum(solver.value(change) for change in self.changes),
+            changed_slots=sum(
+                solver.value(change) for changes in self.changes.values() for change in changes
+            ),
         )
 
     def _shifts(self, solver: cp_model.CpSolver, employee: str, day: Day) -> list[Shift]:

@@ -13,6 +13,7 @@ import {
   weekSchema,
 } from "@pillbox/schema";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AbsenceForm } from "./AbsenceForm";
 import {
   ApiError,
@@ -220,6 +221,23 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     }
   }
 
+  /** Prints the schedule in force, not the option on display. */
+  function print() {
+    flushSync(() => setSelected(undefined));
+    window.print();
+  }
+
+  async function exportExcel({ employees, plan }: Data) {
+    setError(undefined);
+    try {
+      // Loaded on demand: most visits do not export.
+      const { downloadWeek } = await import("./excel");
+      await downloadWeek(employees, plan);
+    } catch {
+      setError("L'export Excel a échoué. Réessayez.");
+    }
+  }
+
   if (cycleMissing) {
     return (
       <section className="panel">
@@ -418,6 +436,16 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
             onClick={propose}
           >
             Proposer des plannings
+          </button>
+          <button type="button" disabled={busy || employees.length === 0} onClick={print}>
+            Imprimer
+          </button>
+          <button
+            type="button"
+            disabled={busy || employees.length === 0}
+            onClick={() => exportExcel(data)}
+          >
+            Exporter en Excel
           </button>
           {plan.applied && (
             <button type="button" disabled={busy} onClick={() => change(() => undoWeek(monday))}>

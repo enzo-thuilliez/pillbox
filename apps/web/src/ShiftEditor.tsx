@@ -109,7 +109,7 @@ function TimeSelect({
   onChange: (time: string) => void;
 }) {
   return (
-    <label className="time">
+    <label className="field">
       {label}
       <select value={value} onChange={(event) => onChange(event.target.value)}>
         {TIMES.map((time) => (

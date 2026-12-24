@@ -44,7 +44,7 @@ export function weekSheet(employees: Employee[], schedule: Schedule, week: Week)
   employees.forEach((employee, index) => {
     const style = index % 2 === 0 ? { ...cell, backgroundColor: "#F5F9F6" } : cell;
     const shifts = days.flatMap((day) => splitDay(schedule[week][employee.id]?.[day]));
-    const total = formatHours(weekHours(schedule, week, employee.id));
+    const total = formatHours(weekHours(schedule[week], employee.id));
     data.push(
       [
         { value: employee.name, ...style, align: "left", fontWeight: "bold" },

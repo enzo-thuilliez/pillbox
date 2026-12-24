@@ -6,10 +6,12 @@ export const addDays = (date: string, days: number) => {
   return result.toISOString().slice(0, 10);
 };
 
-/** The Monday of the week to plan: this week's, or the next one on a Sunday. */
+/** The Monday of the week that plans this date: a Sunday, closed, leads to the next week. */
+export const mondayOf = (date: string) => addDays(date, 1 - new Date(date).getUTCDay());
+
 export function currentMonday(now = new Date()): string {
   const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  return addDays(today.toISOString().slice(0, 10), 1 - today.getUTCDay());
+  return mondayOf(today.toISOString().slice(0, 10));
 }
 
 const format = (options: Intl.DateTimeFormatOptions) => {

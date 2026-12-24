@@ -37,6 +37,7 @@ from pillbox_solver.schemas import (
     Shift,
     SolveRequest,
     SolveResponse,
+    StaffNeeded,
     Status,
     UnmetPreference,
 )
@@ -70,10 +71,10 @@ _STATUSES = {
 
 
 def solve(request: SolveRequest, time_limit: float = 25) -> SolveResponse:
-    return _WeekModel(request).solve(time_limit)
+    return WeekModel(request).solve(time_limit)
 
 
-class _WeekModel:
+class WeekModel:
     def __init__(self, request: SolveRequest) -> None:
         self.request = request
         self.employees = {employee.id: employee for employee in request.employees}
@@ -94,9 +95,7 @@ class _WeekModel:
         self._add_coverage()
         for rule in request.rules:
             self._add_rule(rule)
-        self._add_team_preferences()
-        self._add_stability()
-        self._add_objective()
+        self._add_wishes()
         self.model.minimize(sum(self.cost))
 
     # Hard constraints
@@ -149,7 +148,10 @@ class _WeekModel:
 
     def _add_contract_hours(self, employee: Employee) -> None:
         worked = sum(self.works[employee.id, day, slot] for day in Day for slot in open_slots(day))
-        self.model.add(worked == slots_to_work(employee, self.request.reference))
+        self._require_hours(employee, worked, slots_to_work(employee, self.request.reference))
+
+    def _require_hours(self, employee: Employee, worked: cp_model.LinearExprT, due: int) -> None:
+        self.model.add(worked == due)
 
     def _add_coverage(self) -> None:
         pharmacists = [e.id for e in self.request.employees if e.role is Role.PHARMACIST]
@@ -157,7 +159,7 @@ class _WeekModel:
             for slot in open_slots(day):
                 on_site = self._headcount(self.employees, day, slot)
                 if day is not Day.SATURDAY and slot >= CLOSING_FROM:
-                    self.model.add(on_site >= 3)
+                    self._require_staff(StaffNeeded.STAFF, day, slot, on_site, 3)
                 # During the team meeting everyone is on site but not at the counter.
                 if (
                     self.request.team_preferences.tuesday_meeting
@@ -165,8 +167,14 @@ class _WeekModel:
                     and slot in MEETING_SLOTS
                 ):
                     continue
-                self.model.add(on_site >= 2)
-                self.model.add(self._headcount(pharmacists, day, slot) >= 1)
+                self._require_staff(StaffNeeded.STAFF, day, slot, on_site, 2)
+                pharmacists_on_site = self._headcount(pharmacists, day, slot)
+                self._require_staff(StaffNeeded.PHARMACIST, day, slot, pharmacists_on_site, 1)
+
+    def _require_staff(
+        self, who: StaffNeeded, day: Day, slot: int, on_site: cp_model.LinearExprT, minimum: int
+    ) -> None:
+        self.model.add(on_site >= minimum)
 
     def _headcount(self, employee_ids: Iterable[str], day: Day, slot: int) -> cp_model.LinearExprT:
         return cp_model.LinearExpr.sum([self.works[e, day, slot] for e in employee_ids])
@@ -177,13 +185,20 @@ class _WeekModel:
         by_day = {
             day: self._violation(rule, day) for day in Day if applies(rule, self.request.week, day)
         }
-        terms = [term for day_terms in by_day.values() for term in day_terms]
         if rule.priority is Priority.MANDATORY:
-            for term in terms:
-                self.model.add(term == 0)
+            for day, terms in by_day.items():
+                self._require_rule(rule, day, terms)
         else:
             self.unmet[rule.id] = by_day
-            self.cost += [PRIORITY_WEIGHTS[rule.priority] * term for term in terms]
+            self.cost += [
+                PRIORITY_WEIGHTS[rule.priority] * term
+                for terms in by_day.values()
+                for term in terms
+            ]
+
+    def _require_rule(self, rule: Rule, day: Day, terms: list[cp_model.LinearExprT]) -> None:
+        for term in terms:
+            self.model.add(term == 0)
 
     def _violation(self, rule: Rule, day: Day) -> list[cp_model.LinearExprT]:
         """Terms that are all zero exactly when the rule is met that day."""
@@ -207,6 +222,11 @@ class _WeekModel:
         return result
 
     # Soft objective
+
+    def _add_wishes(self) -> None:
+        self._add_team_preferences()
+        self._add_stability()
+        self._add_objective()
 
     def _add_team_preferences(self) -> None:
         model, wanted = self.model, self.request.team_preferences
@@ -276,14 +296,17 @@ class _WeekModel:
 
     # Solution
 
-    def solve(self, time_limit: float) -> SolveResponse:
+    def _run(self, time_limit: float) -> tuple[cp_model.CpSolver, Status]:
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = time_limit
         solver.parameters.num_workers = 4
         code = solver.solve(self.model)
         if code not in _STATUSES:
             raise RuntimeError(f"CP-SAT refused the model: {solver.status_name(code)}")
-        status = _STATUSES[code]
+        return solver, _STATUSES[code]
+
+    def solve(self, time_limit: float) -> SolveResponse:
+        solver, status = self._run(time_limit)
         if status in (Status.INFEASIBLE, Status.TIMEOUT):
             return SolveResponse(status=status)
 

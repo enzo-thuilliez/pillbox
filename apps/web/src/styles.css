@@ -498,3 +498,8 @@ dialog .days {
 .confirm {
   margin-bottom: 0.75rem;
 }
+
+.panel .reasons {
+  padding-left: 1.25rem;
+  list-style: disc;
+}

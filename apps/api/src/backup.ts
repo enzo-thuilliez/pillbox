@@ -69,6 +69,10 @@ export const backup = new Hono<AppEnv>()
       monday: string;
       schedule: string;
     }>();
+    const special = await DB.prepare("SELECT date, closed FROM special_days ORDER BY date").all<{
+      date: string;
+      closed: number;
+    }>();
     const extra = await DB.prepare(
       "SELECT monday, employee_id, hours FROM extra_hours ORDER BY monday, employee_id",
     ).all<{ monday: string; employee_id: number; hours: number }>();
@@ -82,6 +86,7 @@ export const backup = new Hono<AppEnv>()
       swaps: await readTable(DB, swaps),
       schedule: await readReference(DB),
       cycle: await DB.prepare("SELECT week_a_monday FROM cycle").first(),
+      special_days: special.results.map(({ date, closed }) => ({ date, closed: closed === 1 })),
       extra_hours: extra.results.map((row) => ({ ...row, employee_id: `E${row.employee_id}` })),
       week_versions: versions.results.map(({ monday, schedule }) => ({
         monday,
@@ -101,8 +106,8 @@ export const backup = new Hono<AppEnv>()
     }));
     await DB.batch([
       // The rules, absences, swaps, shifts and extra hours of an employee go with them.
-      ...["employees", "peaks", "cycle", "week_options", "week_versions"].map((table) =>
-        DB.prepare(`DELETE FROM ${table}`),
+      ...["employees", "peaks", "cycle", "special_days", "week_options", "week_versions"].map(
+        (table) => DB.prepare(`DELETE FROM ${table}`),
       ),
       ...insertTable(DB, employees, file.employees),
       ...insertTable(DB, rules, file.rules),
@@ -114,6 +119,11 @@ export const backup = new Hono<AppEnv>()
         DB,
         "extra_hours",
         file.extra_hours.map((row) => ({ ...row, employee_id: keyOf(row.employee_id) })),
+      ),
+      ...insert(
+        DB,
+        "special_days",
+        file.special_days.map(({ date, closed }) => ({ date, closed: Number(closed) })),
       ),
       ...insert(DB, "cycle", file.cycle ? [{ id: 1, ...file.cycle }] : []),
       ...Array.from({ length: Math.ceil(versions.length / WEEKS_PER_INSERT) }, (_, index) =>

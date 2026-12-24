@@ -1,4 +1,4 @@
-import type { Absence, Day, Objective, Role, Rule } from "@pillbox/schema";
+import type { Absence, Day, Holiday, Objective, Role, Rule } from "@pillbox/schema";
 
 export const DAY_LABELS: Record<Day, string> = {
   monday: "Lundi",
@@ -7,6 +7,20 @@ export const DAY_LABELS: Record<Day, string> = {
   thursday: "Jeudi",
   friday: "Vendredi",
   saturday: "Samedi",
+};
+
+export const HOLIDAY_LABELS: Record<Holiday, string> = {
+  new_year: "Jour de l'an",
+  easter_monday: "Lundi de Pâques",
+  labour_day: "Fête du Travail",
+  victory_day: "Victoire de 1945",
+  ascension: "Ascension",
+  whit_monday: "Lundi de Pentecôte",
+  bastille_day: "Fête nationale",
+  assumption: "Assomption",
+  all_saints: "Toussaint",
+  armistice: "Armistice de 1918",
+  christmas: "Noël",
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

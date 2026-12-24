@@ -25,6 +25,7 @@ interface Props {
   week: Week;
   /** The Monday of a dated week, to show the dates. */
   monday?: string;
+  closedDays?: Day[];
   absentDays?: Record<string, Day[]>;
   absentHours?: Record<string, AbsentHours[]>;
   /** Hours accepted for this week, on top of the contract. */
@@ -36,7 +37,7 @@ interface Props {
 
 export function ScheduleTable(props: Props) {
   const { employees, schedule, week, monday, before, onEdit } = props;
-  const { absentDays = {}, absentHours = {}, extraHours = {} } = props;
+  const { closedDays = [], absentDays = {}, absentHours = {}, extraHours = {} } = props;
   return (
     <div className="table-scroll">
       <table>
@@ -65,6 +66,13 @@ export function ScheduleTable(props: Props) {
               </th>
               {daySchema.options.map((day) => {
                 const shifts = schedule[employee.id]?.[day] ?? [];
+                if (closedDays.includes(day)) {
+                  return (
+                    <td key={day} className="absent">
+                      Fermé
+                    </td>
+                  );
+                }
                 if (absentDays[employee.id]?.includes(day)) {
                   return (
                     <td key={day} className="absent">
@@ -102,9 +110,12 @@ export function ScheduleTable(props: Props) {
               })}
               <Total
                 worked={weekHours(schedule, employee.id, absentDays[employee.id])}
-                // Absences and accepted hours change what is due this week: there is nothing to compare with.
+                // Closed days, absences and accepted hours change what is due this week: there is nothing to compare with.
                 contract={
-                  absentDays[employee.id] || absentHours[employee.id] || extraHours[employee.id]
+                  closedDays.length > 0 ||
+                  absentDays[employee.id] ||
+                  absentHours[employee.id] ||
+                  extraHours[employee.id]
                     ? undefined
                     : contractHours(employee, week)
                 }

@@ -28,6 +28,7 @@ from pillbox_solver.rules import (
     is_away,
     is_covered,
     slots_to_work,
+    with_closures,
 )
 from pillbox_solver.schemas import (
     Employee,
@@ -78,7 +79,7 @@ def solve(request: SolveRequest, time_limit: float = 25) -> SolveResponse:
 
 class WeekModel:
     def __init__(self, request: SolveRequest) -> None:
-        self.request = request
+        self.request = request = with_closures(request)
         self.employees = {employee.id: employee for employee in request.employees}
         self.model = cp_model.CpModel()
         self.cost: list[cp_model.LinearExprT] = []
@@ -168,6 +169,8 @@ class WeekModel:
     def _add_coverage(self) -> None:
         pharmacists = [e.id for e in self.request.employees if e.role is Role.PHARMACIST]
         for day in Day:
+            if day in self.request.closed_days:
+                continue
             for slot in open_slots(day):
                 on_site = self._headcount(self.employees, day, slot)
                 for peak in self.request.peaks:

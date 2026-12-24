@@ -46,6 +46,7 @@ beforeEach(() => {
     monday,
     week: "A",
     schedule: { E1: { monday: morning }, E2: { tuesday: morning } },
+    closed_days: [],
     absent_days: {},
     absent_hours: {},
     extra_hours: {},
@@ -157,6 +158,22 @@ test("an option that no longer fits the absences says so", async () => {
   await screen.findByText(/ne répond pas/);
   await click("Appliquer");
   expect((await screen.findByRole("alert")).textContent).toMatch(/Relancez le calcul/);
+});
+
+test("a day is closed, then opened again", async () => {
+  const sent: string[] = [];
+  routes[`PUT /api/weeks/${monday}/days/monday`] = (body) => {
+    sent.push(body);
+    plan = { ...plan, closed_days: JSON.parse(body).closed ? ["monday"] : [] };
+    return new Response(null, { status: 204 });
+  };
+  render(<App />);
+  await click("Fermer un jour");
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findAllByRole("cell", { name: "Fermé" })).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: /^Ouvrir le lun/ }));
+  await waitFor(() => expect(screen.queryByRole("cell", { name: "Fermé" })).toBeNull());
+  expect(sent).toEqual(['{"closed":true}', '{"closed":false}']);
 });
 
 test("a peak is added to the week, then deleted", async () => {

@@ -45,7 +45,14 @@ async function hire(name: string, role: string): Promise<string> {
 }
 
 beforeEach(async () => {
-  for (const table of ["employees", "peaks", "cycle", "week_options", "week_versions"]) {
+  for (const table of [
+    "employees",
+    "peaks",
+    "cycle",
+    "special_days",
+    "week_options",
+    "week_versions",
+  ]) {
     await env.DB.exec(`DELETE FROM ${table}`);
   }
   vi.stubGlobal("fetch", solver);
@@ -93,6 +100,7 @@ test("a week starts from the reference and lists the days away", async () => {
     },
     absent_days: { [sam]: ["monday"], [packer]: ["monday"] },
     absent_hours: {},
+    closed_days: [],
     extra_hours: {},
     applied: false,
   });
@@ -314,4 +322,45 @@ test("accepted hours hold for one week, add up, and stop at the legal limit", as
 
   expect((await call("DELETE", `${path}/${sam}`)).status).toBe(204);
   expect((await week()).extra_hours).toEqual({});
+});
+
+test("nobody works on a public holiday, unless the user opens it", async () => {
+  const christmas = "/weeks/2026-12-21"; // week A
+  const plan = async () => (await call("GET", christmas)).json<WeekPlan>();
+  const open = (day: string, closed: boolean) =>
+    call("PUT", `${christmas}/days/${day}`, { closed });
+  for (const day of ["thursday", "friday"]) {
+    for (const id of [sam, packer]) await call("PUT", `/schedule/A/${id}/${day}`, MORNING);
+  }
+  await call("POST", "/peaks", { date: "2026-12-25", start: "15:00", end: "18:00", staff: 1 });
+  expect(await plan()).toMatchObject({ closed_days: ["friday"] });
+  expect((await plan()).schedule).toEqual({
+    [sam]: { thursday: MORNING },
+    [packer]: { thursday: MORNING },
+  });
+
+  solverAnswers({ schedule: { [sam]: { thursday: MORNING } } });
+  const option = await (await call("POST", `${christmas}/options/fewest_changes`)).json<Option>();
+  expect(option.schedule?.[packer]).toEqual({ thursday: MORNING });
+  // The hours of the closed day stay in the reference: the solver takes them off the contract.
+  expect(sentToSolver()).toMatchObject({
+    closed_days: ["friday"],
+    peaks: [],
+    reference: { [sam]: { friday: MORNING } },
+  });
+
+  expect((await open("friday", false)).status).toBe(204);
+  expect((await plan()).closed_days).toEqual([]);
+  expect((await plan()).schedule[sam]?.friday).toEqual(MORNING);
+  // The option leaves the open day without anyone.
+  expect((await call("POST", `${christmas}/options/fewest_changes/apply`)).status).toBe(409);
+
+  await open("friday", true);
+  await open("thursday", true);
+  expect((await plan()).closed_days).toEqual(["thursday", "friday"]);
+  await open("thursday", false);
+  // Back to the calendar: nothing is stored.
+  const stored = await env.DB.prepare("SELECT date FROM special_days").all();
+  expect(stored.results).toEqual([]);
+  expect((await open("sunday", true)).status).toBe(400);
 });

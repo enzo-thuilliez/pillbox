@@ -5,9 +5,11 @@ import {
   cycleSchema,
   type Day,
   daySchema,
+  dayStatusSchema,
   type Employee,
   employeeIdSchema,
   explainResponseSchema,
+  holidayOn,
   MAX_WEEK_HOURS,
   mondaySchema,
   type Option,
@@ -55,6 +57,15 @@ function weekOf(monday: string, weekAMonday: string): Week {
   return weeks % 2 === 0 ? "A" : "B";
 }
 
+/** A copy of the schedule where nobody works on these days. */
+const withoutDays = (schedule: WeekSchedule, closed: Day[]): WeekSchedule =>
+  Object.fromEntries(
+    Object.entries(schedule).map(([id, days]) => [
+      id,
+      Object.fromEntries(Object.entries(days).filter(([day]) => !closed.includes(day as Day))),
+    ]),
+  );
+
 /** Null until the cycle is set: the week could be A or B. */
 async function readWeek(db: D1Database, monday: string): Promise<WeekState | null> {
   const cycle = await db.prepare("SELECT week_a_monday FROM cycle").first<{
@@ -64,7 +75,7 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
   const week = weekOf(monday, cycle.week_a_monday);
   const dates = daySchema.options.map((day, offset) => [day, dateOf(monday, offset)] as const);
 
-  const [reference, version, staff, absences, peaks, swaps, extra] = await Promise.all([
+  const [reference, version, staff, absences, peaks, swaps, extra, special] = await Promise.all([
     readReference(db),
     db
       .prepare("SELECT schedule FROM week_versions WHERE monday = ? ORDER BY id DESC LIMIT 1")
@@ -101,12 +112,29 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
       .prepare("SELECT employee_id, hours FROM extra_hours WHERE monday = ?")
       .bind(monday)
       .all<{ employee_id: number; hours: number }>(),
+    db
+      .prepare("SELECT date, closed FROM special_days WHERE date BETWEEN ? AND ?")
+      .bind(monday, dateOf(monday, daySchema.options.length - 1))
+      .all<{ date: string; closed: number }>(),
   ]);
+
+  const closedDays = dates
+    .filter(([, date]) => {
+      const chosen = special.results.find((other) => other.date === date);
+      return chosen ? chosen.closed === 1 : holidayOn(date) !== undefined;
+    })
+    .map(([day]) => day);
+  /** The open day a date falls on. A peak or a swap means nothing on a closed one. */
+  const openDay = (date: string) =>
+    dates.filter(([day, other]) => other === date && !closedDays.includes(day)).map(([day]) => day);
 
   const absentDays: Record<string, Day[]> = {};
   const absentHours: Record<string, AbsentHours[]> = {};
   // A copy: the reference keeps the hours away, which come off the contract.
-  const schedule: WeekSchedule = version ? JSON.parse(version.schedule) : { ...reference[week] };
+  const schedule: WeekSchedule = withoutDays(
+    version ? JSON.parse(version.schedule) : reference[week],
+    closedDays,
+  );
   for (const [day, date] of dates) {
     for (const { employee_id, start_date, end_date, start_time, end_time } of absences.results) {
       if (date < start_date || date > end_date) continue;
@@ -130,9 +158,7 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
       { date, off: `E${employee_id}`, on: `E${other_employee_id}` },
       { date: other_date, off: `E${other_employee_id}`, on: `E${employee_id}` },
     ])
-    .flatMap(({ date, ...trade }) =>
-      dates.filter(([, other]) => other === date).map(([day]) => ({ day, ...trade })),
-    );
+    .flatMap(({ date, ...trade }) => openDay(date).map((day) => ({ day, ...trade })));
 
   return {
     trades,
@@ -140,6 +166,7 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
       monday,
       week,
       schedule,
+      closed_days: closedDays,
       absent_days: absentDays,
       absent_hours: absentHours,
       extra_hours: Object.fromEntries(
@@ -149,7 +176,7 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
     },
     reference: reference[week],
     peaks: peaks.results.flatMap(({ date, ...peak }) =>
-      dates.filter(([, other]) => other === date).map(([day]) => ({ day, ...peak })),
+      openDay(date).map((day) => ({ day, ...peak })),
     ),
     employees: staff.results.map(({ id, role, hours_a, hours_b }) => ({
       id: `E${id}`,
@@ -204,6 +231,7 @@ async function solveRequest(
       .filter((rule) => ids.has(rule.employee_id)),
     reference: only(reference),
     current: plan.applied || trades.length > 0 ? only(withTrades(state)) : null,
+    closed_days: plan.closed_days,
     peaks,
     trades,
     team_preferences: {
@@ -241,12 +269,13 @@ async function callSolver<Answer>(
 }
 
 /**
- * Whether nobody away works, the days of swaps are traded, and every peak has its staff. Packers
+ * Whether nobody away works, nor on a closed day, the days of swaps are traded, and every peak has its staff. Packers
  * do not count as staff.
  */
 function stillFits(schedule: WeekSchedule, { plan, employees, peaks, trades }: WeekState): boolean {
   const works = (id: string, day: Day) => Boolean(schedule[id]?.[day]?.length);
   const awayWorks =
+    plan.closed_days.some((day) => Object.keys(schedule).some((id) => works(id, day))) ||
     Object.entries(plan.absent_days).some(([id, days]) => days.some((day) => works(id, day))) ||
     Object.entries(plan.absent_hours).some(([id, away]) =>
       away.some(({ day, start, end }) =>
@@ -303,7 +332,8 @@ function hoursDue(id: string, { plan, reference, employees }: WeekState): number
   const contract = employees.find((employee) => employee.id === id)?.contract_hours ?? 0;
   const away = daySchema.options.flatMap((day) => {
     const shifts = reference[id]?.[day] ?? [];
-    if (plan.absent_days[id]?.includes(day)) return shifts.map(lengthOf);
+    if (plan.closed_days.includes(day) || plan.absent_days[id]?.includes(day))
+      return shifts.map(lengthOf);
     const left = (plan.absent_hours[id] ?? [])
       .filter((hours) => hours.day === day)
       .reduce(cutShifts, shifts);
@@ -361,6 +391,29 @@ export const weeks = new Hono<AppEnv>()
       .run();
     return c.json(option);
   })
+
+  // The options were computed for other opening days, so they no longer hold.
+  .put(
+    "/:monday/days/:day",
+    validate("param", z.object({ monday: mondaySchema, day: daySchema })),
+    validate("json", dayStatusSchema),
+    async (c) => {
+      const { monday, day } = c.req.valid("param");
+      const { closed } = c.req.valid("json");
+      const { DB } = c.env;
+      const date = dateOf(monday, daySchema.options.indexOf(day));
+      await DB.batch([
+        closed === (holidayOn(date) !== undefined)
+          ? DB.prepare("DELETE FROM special_days WHERE date = ?").bind(date)
+          : DB.prepare("INSERT OR REPLACE INTO special_days (date, closed) VALUES (?, ?)").bind(
+              date,
+              Number(closed),
+            ),
+        DB.prepare("DELETE FROM week_options WHERE monday = ?").bind(monday),
+      ]);
+      return c.body(null, 204);
+    },
+  )
 
   // Extra hours: a decision of the user, for this week only. The options no longer hold.
   .post("/:monday/extra-hours", weekParam, validate("json", acceptHoursSchema), async (c) => {

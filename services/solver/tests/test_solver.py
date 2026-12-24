@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from pillbox_solver.app import app
 from pillbox_solver.calendar import Day, open_slots, to_minutes
-from pillbox_solver.rules import can_come, is_away, is_covered, slots_to_work
+from pillbox_solver.rules import can_come, is_away, is_covered, slots_to_work, with_closures
 from pillbox_solver.schemas import (
     Moment,
     Objective,
@@ -59,8 +59,11 @@ def schedule_of(response: SolveResponse) -> WeekSchedule:
 
 
 def assert_hard_constraints(request: SolveRequest, schedule: WeekSchedule) -> None:
+    request = with_closures(request)
     pharmacists = {e.id for e in request.employees if e.role is Role.PHARMACIST}
     for day in Day:
+        if day in request.closed_days:
+            continue
         for slot in open_slots(day):
             on_site = {e for e, week in schedule.items() if is_covered(week[day], slot)}
             if day is not Day.SATURDAY and slot >= to_minutes("19:00"):
@@ -286,3 +289,29 @@ def test_a_few_hours_away_override_a_rule_and_a_trade_they_make_impossible() -> 
     response = solve(request)
     assert response.schedule is not None
     assert not response.schedule["E5"][Day.MONDAY]
+
+
+def test_nobody_works_on_a_closed_day() -> None:
+    # A rule that wants someone there and a peak do not reopen it.
+    present = {"id": "R99", "employee_id": "E1", "type": "must_be_present"}
+    request = changed(
+        closed_days=["friday"],
+        rules=[
+            *GOLDEN.model_dump()["rules"],
+            {**present, "priority": "mandatory", "days": ["friday"]},
+        ],
+        peaks=[{"day": "friday", "start": "10:00", "end": "12:00", "staff": 5}],
+    )
+    schedule = schedule_of(solve(request))
+    assert_hard_constraints(request, schedule)
+    assert not any(week[Day.FRIDAY] for week in schedule.values())
+    # The hours of the day come off the week: the other days stay as they are.
+    for employee_id, week in GOLDEN.reference.items():
+        for day in Day:
+            if day is not Day.FRIDAY:
+                assert schedule[employee_id][day] == week.get(day, [])
+
+
+def test_a_whole_week_can_be_closed() -> None:
+    schedule = schedule_of(solve(changed(closed_days=list(Day))))
+    assert not any(shifts for week in schedule.values() for shifts in week.values())

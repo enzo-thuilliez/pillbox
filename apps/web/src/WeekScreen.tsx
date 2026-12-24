@@ -1,7 +1,9 @@
 import {
   type Absence,
+  daySchema,
   type Employee,
   type Explanation,
+  holidayOn,
   type Objective,
   objectiveSchema,
   type Peak,
@@ -32,12 +34,15 @@ import {
   getSwaps,
   getWeek,
   putCycle,
+  putDayStatus,
   undoWeek,
 } from "./api";
+import { ClosureForm } from "./ClosureForm";
 import { Copilot } from "./Copilot";
-import { addDays, currentMonday, formatLongDate } from "./dates";
+import { addDays, currentMonday, formatLongDate, formatShortDate } from "./dates";
 import { isDemo } from "./demo";
 import { describeAbsence, describePeak, describeSwap } from "./events";
+import { HOLIDAY_LABELS } from "./labels";
 import { formatExtra, NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { PeakForm } from "./PeakForm";
@@ -96,7 +101,7 @@ interface Blockers {
 
 const ERRORS: Record<string, string> = {
   option_outdated:
-    "Les absences, les renforts, les échanges ou les heures ont changé depuis cette proposition. Relancez le calcul.",
+    "Les absences, les renforts, les échanges, les heures ou les jours fermés ont changé depuis cette proposition. Relancez le calcul.",
   weekly_limit: "Quelqu'un dépasserait 48 h dans la semaine, la limite légale.",
 };
 const errorMessage = (error: unknown) =>
@@ -106,7 +111,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
   const [data, setData] = useState<Data>();
   const [cycleMissing, setCycleMissing] = useState(false);
   const [error, setError] = useState<string>();
-  const [adding, setAdding] = useState<"absence" | "peak" | "swap">();
+  const [adding, setAdding] = useState<"absence" | "peak" | "swap" | "closure">();
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
   const [selected, setSelected] = useState<Objective>();
@@ -256,6 +261,13 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
       nameOf(swap.other_employee_id) &&
       (inWeek(swap.date) || inWeek(swap.other_date)),
   );
+  // Closed days, and the public holidays the user opened.
+  const specialDays = daySchema.options.flatMap((day, index) => {
+    const date = addDays(monday, index);
+    const holiday = holidayOn(date);
+    const closed = plan.closed_days.includes(day);
+    return closed || holiday ? { day, date, holiday, closed } : [];
+  });
   const extra = Object.entries(plan.extra_hours).filter(([id]) => nameOf(id));
   // Packers have fixed hours: the solver does not place them.
   const swappable = employees.filter(({ role }) => role !== "packer");
@@ -269,6 +281,27 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           <strong>Semaine {plan.week}</strong>
           {plan.applied && ", planning modifié pour cette semaine"}
         </p>
+        {specialDays.length > 0 && (
+          <>
+            <h2>Jours fériés et fermetures</h2>
+            <ul>
+              {specialDays.map(({ day, date, holiday, closed }) => (
+                <li key={day}>
+                  {formatShortDate(date)}
+                  {holiday && `, ${HOLIDAY_LABELS[holiday]}`} : {closed ? "fermé" : "ouvert"}
+                  <button
+                    type="button"
+                    aria-label={`${closed ? "Ouvrir" : "Fermer"} le ${formatShortDate(date)}`}
+                    disabled={busy}
+                    onClick={() => change(() => putDayStatus(monday, day, !closed))}
+                  >
+                    {closed ? "Ouvrir" : "Fermer"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <h2>Absences</h2>
         {absences.length === 0 ? (
           <p>Personne n'est absent cette semaine.</p>
@@ -373,6 +406,13 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           </button>
           <button
             type="button"
+            disabled={busy || plan.closed_days.length === daySchema.options.length}
+            onClick={() => setAdding("closure")}
+          >
+            Fermer un jour
+          </button>
+          <button
+            type="button"
             className="primary"
             disabled={busy || employees.length === 0}
             onClick={propose}
@@ -428,6 +468,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           before={proposed ? plan.schedule : undefined}
           week={plan.week}
           monday={monday}
+          closedDays={plan.closed_days}
           absentDays={plan.absent_days}
           absentHours={plan.absent_hours}
           extraHours={plan.extra_hours}
@@ -445,6 +486,14 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
         <PeakForm
           date={monday}
           onSave={(peak) => add(addPeak(peak))}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
+      {adding === "closure" && (
+        <ClosureForm
+          monday={monday}
+          closedDays={plan.closed_days}
+          onSave={(day) => add(putDayStatus(monday, day, true))}
           onClose={() => setAdding(undefined)}
         />
       )}

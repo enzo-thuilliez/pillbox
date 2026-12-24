@@ -12,6 +12,9 @@ export const mondaySchema = z.iso
 export const cycleSchema = z.strictObject({ week_a_monday: mondaySchema });
 export type Cycle = z.infer<typeof cycleSchema>;
 
+/** Opens a public holiday, or closes any other day. */
+export const dayStatusSchema = z.strictObject({ closed: z.boolean() });
+
 /** The most hours a person may work in one week, by French law. */
 export const MAX_WEEK_HOURS = 48;
 
@@ -27,6 +30,8 @@ export interface WeekPlan {
   monday: string;
   week: Week;
   schedule: WeekSchedule;
+  /** Public holidays, unless opened, and the days the user closed. The schedule leaves them out. */
+  closed_days: Day[];
   /** Days away, by employee ID. */
   absent_days: Record<string, Day[]>;
   /** Parts of days away, by employee ID. The schedule leaves them out. */

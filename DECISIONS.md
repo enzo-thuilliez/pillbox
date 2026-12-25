@@ -106,8 +106,11 @@ ones, supersede them instead.
 - **Decision:** The API replaces every known name in the text with its ID before the call, and
   the LLM has no name tool. A name that fits several people, or someone who left, becomes
   "quelqu'un", and the copilot asks who is meant. An ID the user did not name is dropped.
-- **Consequences:** The LLM never reads a known name. A misspelled name, or that of someone
-  outside the team, is not recognized and does reach Workers AI. The model is
+- **Consequences:** The LLM never reads a known name, nor one with a typo or two (amended
+  2026-12-24): a word close to a name of the team is read as that name, unless it is a common
+  French word. The user sees who was understood before confirming. A name of three letters or less
+  that is misspelled, one with more typos, or that of someone outside the team, does reach Workers
+  AI. The model is
   `gemma-4-26b-a4b-it`: function calling, no data retention, within the free allocation.
 
 ## ADR-012: Options apply to dated weeks, never to the reference schedule

@@ -56,8 +56,8 @@ function parseArguments(json: string): Record<string, unknown> {
 }
 
 /**
- * Latency, tokens and errors go to the gateway's dashboard, never the messages: a misspelled name
- * is not masked (ADR-011).
+ * Latency, tokens and errors go to the gateway's dashboard, never the messages: a badly misspelled
+ * name is not masked (ADR-011).
  */
 const observed = (gateway: string, draft?: Draft) => ({
   gateway: { id: gateway, collectLog: true, metadata: { request: draft?.type ?? "new" } },

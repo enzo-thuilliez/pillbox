@@ -104,6 +104,10 @@ export const CASES: Record<string, Case[]> = {
       text: "Dorian est malade demain à partir de 16h",
       accept: [hoursAway("E4", "sick", "2026-03-05", "16:00", "19:30")],
     },
+    {
+      text: "Bastein est malade demain",
+      accept: [absence("E2", "sick", "2026-03-05")],
+    },
   ],
   "incomplete absences": [
     {

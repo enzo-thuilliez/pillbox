@@ -1,4 +1,4 @@
-import type { Absence, Employee, Option, Peak, Swap, WeekPlan } from "@pillbox/schema";
+import type { Absence, Employee, Option, Peak, Rule, Swap, WeekPlan } from "@pillbox/schema";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -58,6 +58,7 @@ beforeEach(() => {
     "GET /api/absences": () => absences,
     "GET /api/peaks": () => peaks,
     "GET /api/swaps": () => swaps,
+    "GET /api/rules": () => [],
     "POST /api/swaps": (body) => {
       swaps = [{ id: "S1", ...JSON.parse(body) }];
       return swaps[0];
@@ -136,6 +137,40 @@ test("from an absence to an applied schedule, and back", async () => {
   await screen.findByText("8h30 – 12h30");
   // Some options had a schedule: there was nothing to explain.
   expect(calls.some((call) => call.endsWith("/explain"))).toBe(false);
+});
+
+test("each option lists the preferences it breaks, the most important first", async () => {
+  const dayOff: Rule = {
+    id: "R1",
+    employee_id: "E2",
+    type: "day_off",
+    priority: "low",
+    days: ["tuesday"],
+    week: null,
+    active: true,
+  };
+  const late: Rule = { ...dayOff, id: "R2", type: "not_after", time: "18:00", priority: "high" };
+  routes["GET /api/rules"] = () => [dayOff, late];
+  const unmet = { days: ["tuesday" as const], amount: 1 };
+  routes[`POST /api/weeks/${monday}/options/fewest_changes`] = () => ({
+    ...option("fewest_changes", { E1: {}, E2: { tuesday: evening } }),
+    unmet_preferences: [
+      { ...unmet, rule_id: "R1", reason: "higher_priority_rule", overridden_by: "R2" },
+      { ...unmet, rule_id: "R2", reason: "contract_hours", overridden_by: null },
+    ],
+  });
+  render(<App />);
+  await click("Proposer des plannings");
+  await screen.findByText(/2 préférences non respectées/);
+  const list = await screen.findByRole("list", { name: "Préférences non respectées" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent),
+  ).toEqual([
+    "Lou, mardi : «\u00a0Ne travaille pas après 18h, mardi\u00a0»Très importantSans doute pour atteindre les heures du contrat.",
+    "Lou, mardi : «\u00a0Ne travaille pas, mardi\u00a0»Si possibleSans doute à cause d'une règle plus importante : «\u00a0Ne travaille pas après 18h, mardi\u00a0».",
+  ]);
 });
 
 test("an absence confirmed in the chat gets its options at once", async () => {

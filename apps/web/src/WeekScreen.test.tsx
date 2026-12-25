@@ -176,6 +176,16 @@ test("a day is closed, then opened again", async () => {
   expect(sent).toEqual(['{"closed":true}', '{"closed":false}']);
 });
 
+test("printing shows the schedule in force, not an option", async () => {
+  const printed = vi.fn(() => screen.queryByText(/^avant :/) === null);
+  vi.stubGlobal("print", printed);
+  render(<App />);
+  await click("Proposer des plannings");
+  await screen.findAllByText(/^avant :/);
+  await click("Imprimer");
+  expect(printed).toHaveReturnedWith(true);
+});
+
 test("a peak is added to the week, then deleted", async () => {
   render(<App />);
   await click("Ajouter un renfort");

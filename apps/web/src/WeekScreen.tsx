@@ -115,6 +115,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
   const [adding, setAdding] = useState<"absence" | "peak" | "swap" | "closure">();
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
+  const [rules, setRules] = useState<Rule[]>([]);
   const [selected, setSelected] = useState<Objective>();
   const [blockers, setBlockers] = useState<Blockers | "loading" | "failed">();
 
@@ -183,6 +184,10 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     setError(undefined);
     clearOptions();
     setBusy(true);
+    // Without them the cards still say how many preferences are not met.
+    getRules()
+      .then(setRules)
+      .catch(() => setRules([]));
     setOptions({ fewest_changes: "loading", shared_changes: "loading", even_days: "loading" });
     const answers = await Promise.all(
       objectiveSchema.options.map(async (objective) => {
@@ -465,6 +470,8 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
               objective={objective}
               option={options[objective] ?? "loading"}
               plan={plan}
+              rules={rules}
+              nameOf={nameOf}
               selected={selected === objective}
               busy={busy}
               onSelect={() => setSelected(objective)}

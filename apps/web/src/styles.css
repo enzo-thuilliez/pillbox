@@ -350,6 +350,16 @@ nav [aria-current] {
   margin-top: auto;
 }
 
+.option .reasons {
+  margin-top: 0;
+  font-size: 0.9rem;
+}
+
+.option .why {
+  display: block;
+  color: var(--muted);
+}
+
 .option.selected {
   border-color: var(--green);
   box-shadow: inset 0 0 0 1px var(--green);
@@ -446,6 +456,7 @@ nav [aria-current] {
   border-radius: 999px;
   font-size: 0.8rem;
   background: #eef1ef;
+  white-space: nowrap;
 }
 
 .badge.mandatory {

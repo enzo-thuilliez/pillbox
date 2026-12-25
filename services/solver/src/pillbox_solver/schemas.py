@@ -187,6 +187,40 @@ class UnmetPreference(_Model):
     overridden_by: RuleId | None = None
 
 
+class StaffNeeded(StrEnum):
+    PHARMACIST = "pharmacist"
+    STAFF = "staff"
+
+
+class BlockingRule(_Model):
+    rule_id: RuleId
+    days: list[Day]
+
+
+class BlockingHours(_Model):
+    employee_id: EmployeeId
+    extra_hours: float = Field(
+        multiple_of=0.5, description="Hours to work over the contract; negative when under it."
+    )
+
+
+class MissingStaff(_Model):
+    who: StaffNeeded
+    day: Day
+    start: HalfHour
+    end: HalfHour
+    missing: int = Field(ge=1)
+
+
+class ExplainResponse(_Model):
+    """The least that has to give for a schedule to exist. Another choice may work as well."""
+
+    status: Status = Field(description="`feasible` when a smaller change may do.")
+    rules: list[BlockingRule] = []
+    hours: list[BlockingHours] = []
+    staff: list[MissingStaff] = []
+
+
 class SolveResponse(_Model):
     status: Status
     schedule: WeekSchedule | None = None

@@ -7,6 +7,7 @@ import type {
   Day,
   Employee,
   EmployeeInput,
+  Explanation,
   Objective,
   Option,
   Rule,
@@ -65,6 +66,8 @@ export const putCycle = (cycle: Cycle) => request<Cycle>("/cycle", "PUT", cycle)
 export const getWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}`);
 export const askOption = (monday: string, objective: Objective) =>
   request<Option>(`/weeks/${monday}/options/${objective}`, "POST");
+export const explainWeek = (monday: string) =>
+  request<Explanation>(`/weeks/${monday}/explain`, "POST");
 export const applyOption = (monday: string, objective: Objective) =>
   request<WeekPlan>(`/weeks/${monday}/options/${objective}/apply`, "POST");
 export const undoWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}/undo`, "POST");

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from pillbox_solver.schemas import SolveRequest, SolveResponse
+from pillbox_solver.schemas import ExplainResponse, SolveRequest, SolveResponse
 
 CONTRACT = Path(__file__).parents[3] / "packages/schema/solver.schema.json"
 SAFE_INTEGER = 2**53 - 1
@@ -49,7 +49,8 @@ def normalize(node: Any, defs: dict[str, Any]) -> Any:
 
 
 @pytest.mark.parametrize(
-    ("name", "model"), [("request", SolveRequest), ("response", SolveResponse)]
+    ("name", "model"),
+    [("request", SolveRequest), ("response", SolveResponse), ("explanation", ExplainResponse)],
 )
 def test_models_match_the_zod_schemas(name: str, model: type[BaseModel]) -> None:
     expected = json.loads(CONTRACT.read_text())[name]

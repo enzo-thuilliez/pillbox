@@ -2,8 +2,10 @@ import {
   type Absence,
   type AbsenceInput,
   type Employee,
+  type Explanation,
   type Objective,
   objectiveSchema,
+  type Rule,
   type WeekPlan,
   weekSchema,
 } from "@pillbox/schema";
@@ -15,8 +17,10 @@ import {
   applyOption,
   askOption,
   deleteAbsence,
+  explainWeek,
   getAbsences,
   getEmployees,
+  getRules,
   getWeek,
   putCycle,
   undoWeek,
@@ -24,6 +28,7 @@ import {
 import { Copilot } from "./Copilot";
 import { addDays, currentMonday, formatLongDate } from "./dates";
 import { describeAbsence } from "./events";
+import { NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { ScheduleTable } from "./ScheduleTable";
 
@@ -67,6 +72,11 @@ interface Data {
   plan: WeekPlan;
 }
 
+interface Blockers {
+  explanation: Explanation;
+  rules: Rule[];
+}
+
 const errorMessage = (error: unknown) =>
   error instanceof ApiError && error.code === "option_outdated"
     ? "Les absences ont changé depuis cette proposition. Relancez le calcul."
@@ -80,6 +90,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
   const [selected, setSelected] = useState<Objective>();
+  const [blockers, setBlockers] = useState<Blockers | "loading" | "failed">();
 
   const load = useCallback(async () => {
     try {
@@ -102,6 +113,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
 
   function clearOptions() {
     setOptions({});
+    setBlockers(undefined);
     setSelected(undefined);
   }
 
@@ -125,7 +137,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     clearOptions();
     setBusy(true);
     setOptions({ fewest_changes: "loading", shared_changes: "loading", even_days: "loading" });
-    await Promise.all(
+    const answers = await Promise.all(
       objectiveSchema.options.map(async (objective) => {
         const option = await askOption(monday, objective).catch((): OptionState => "failed");
         setOptions((current) => ({ ...current, [objective]: option }));
@@ -133,8 +145,11 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
         if (typeof option === "object" && option.schedule) {
           setSelected((current) => current ?? objective);
         }
+        return option;
       }),
     );
+    const solved = answers.filter((answer) => typeof answer === "object");
+    if (solved.length > 0 && solved.every(({ schedule }) => !schedule)) await explain();
     setBusy(false);
   }
 
@@ -144,6 +159,16 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     mustPropose.current = false;
     propose();
   });
+
+  async function explain() {
+    setBlockers("loading");
+    try {
+      const [explanation, rules] = await Promise.all([explainWeek(monday), getRules()]);
+      setBlockers({ explanation, rules });
+    } catch {
+      setBlockers("failed");
+    }
+  }
 
   if (cycleMissing) {
     return (
@@ -250,6 +275,12 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           ))}
         </section>
       )}
+
+      {blockers === "loading" && <p role="status">Recherche de ce qui bloque…</p>}
+      {blockers === "failed" && (
+        <p role="alert">Impossible de dire ce qui bloque. Relancez le calcul dans une minute.</p>
+      )}
+      {typeof blockers === "object" && <NoSchedule {...blockers} nameOf={nameOf} />}
 
       {employees.length === 0 ? (
         <p>Aucun employé actif pour le moment.</p>

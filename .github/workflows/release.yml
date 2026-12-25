@@ -1,0 +1,35 @@
+name: Release
+
+# Keeps one pull request open with the next version and its changelog, written from the
+# Conventional Commits on main. Merging that pull request creates the tag and the GitHub release.
+#
+# Off until RELEASES_ENABLED is "true". To turn it on:
+#   1. Create a fine-grained personal access token for this repository only (Contents, Issues and
+#      Pull requests: read and write), and save it as the secret RELEASE_TOKEN. With GitHub's own
+#      token, the required checks would never run on the release pull request.
+#   2. Settings → Variables → Actions: RELEASES_ENABLED = true
+# The first version is 1.0.0: merge its pull request once the app is deployed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: vars.RELEASES_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Tag the version whose pull request was just merged, if any
+        run: npx --yes release-please@17.13.1 github-release --token "$TOKEN" --repo-url "$REPO"
+      - name: Open or update the pull request of the next version
+        run: npx --yes release-please@17.13.1 release-pr --token "$TOKEN" --repo-url "$REPO"

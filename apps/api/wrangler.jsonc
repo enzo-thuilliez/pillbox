@@ -12,7 +12,11 @@
     // Set by .github/workflows/deploy.yml. While they are empty, every request is refused.
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
-    "SOLVER_URL": ""
+    "SOLVER_URL": "",
+    // "default" sends the copilot's calls through AI Gateway, which shows latency, tokens and
+    // errors in the Cloudflare dashboard. After turning it on, open a log entry and check that
+    // it holds no message (ADR-011).
+    "AI_GATEWAY": ""
   },
   // Runs on Cloudflare only: `npm run dev:ai` after `wrangler login`. With `npm run dev`, the
   // copilot answers `llm_unavailable` and everything else works.

@@ -1,4 +1,5 @@
 export * from "./absence";
+export * from "./backup";
 export * from "./common";
 export * from "./copilot";
 export * from "./employee";

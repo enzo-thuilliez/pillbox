@@ -4,8 +4,9 @@ import {
   employeeInputSchema,
   roleSchema,
 } from "@pillbox/schema";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { addEmployee, getEmployees, putEmployee } from "./api";
+import { BackupPanel } from "./BackupPanel";
 import { FormDialog } from "./FormDialog";
 import { ROLE_LABELS } from "./labels";
 import { formatHours } from "./shifts";
@@ -16,11 +17,12 @@ export function TeamScreen() {
   const [error, setError] = useState<string>();
   const [editing, setEditing] = useState<Employee | "new">();
 
-  useEffect(() => {
+  const load = useCallback(() => {
     getEmployees()
       .then(setEmployees)
       .catch(() => setError("Impossible de charger l'équipe. Rechargez la page pour réessayer."));
   }, []);
+  useEffect(load, [load]);
 
   async function save(input: EmployeeInput) {
     const saved =
@@ -61,6 +63,7 @@ export function TeamScreen() {
           <EmployeeTable employees={gone} onEdit={setEditing} />
         </section>
       )}
+      {employees && <BackupPanel onRestored={load} />}
       {editing && (
         <EmployeeForm
           employee={editing === "new" ? undefined : editing}

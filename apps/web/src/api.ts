@@ -1,18 +1,25 @@
 import type {
   Absence,
   AbsenceInput,
+  AcceptHours,
+  Backup,
   CopilotReply,
   CopilotRequest,
   Cycle,
   Day,
   Employee,
   EmployeeInput,
+  Explanation,
   Objective,
   Option,
+  Peak,
+  PeakInput,
   Rule,
   RuleInput,
   Schedule,
   Shift,
+  Swap,
+  SwapInput,
   Week,
   WeekPlan,
 } from "@pillbox/schema";
@@ -58,6 +65,17 @@ export const getAbsences = () => request<Absence[]>("/absences");
 export const addAbsence = (absence: AbsenceInput) => request<Absence>("/absences", "POST", absence);
 export const deleteAbsence = (id: string) => request<void>(`/absences/${id}`, "DELETE");
 
+export const getPeaks = () => request<Peak[]>("/peaks");
+export const addPeak = (peak: PeakInput) => request<Peak>("/peaks", "POST", peak);
+export const deletePeak = (id: string) => request<void>(`/peaks/${id}`, "DELETE");
+
+export const getSwaps = () => request<Swap[]>("/swaps");
+export const addSwap = (swap: SwapInput) => request<Swap>("/swaps", "POST", swap);
+export const deleteSwap = (id: string) => request<void>(`/swaps/${id}`, "DELETE");
+
+export const getBackup = () => request<Backup>("/backup");
+export const putBackup = (backup: Backup) => request<void>("/backup", "PUT", backup);
+
 export const askCopilot = (message: CopilotRequest) =>
   request<CopilotReply>("/copilot", "POST", message);
 
@@ -65,6 +83,14 @@ export const putCycle = (cycle: Cycle) => request<Cycle>("/cycle", "PUT", cycle)
 export const getWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}`);
 export const askOption = (monday: string, objective: Objective) =>
   request<Option>(`/weeks/${monday}/options/${objective}`, "POST");
+export const explainWeek = (monday: string) =>
+  request<Explanation>(`/weeks/${monday}/explain`, "POST");
+export const putDayStatus = (monday: string, day: Day, closed: boolean) =>
+  request<void>(`/weeks/${monday}/days/${day}`, "PUT", { closed });
+export const acceptHours = (monday: string, hours: AcceptHours) =>
+  request<WeekPlan>(`/weeks/${monday}/extra-hours`, "POST", hours);
+export const deleteHours = (monday: string, employeeId: string) =>
+  request<void>(`/weeks/${monday}/extra-hours/${employeeId}`, "DELETE");
 export const applyOption = (monday: string, objective: Objective) =>
   request<WeekPlan>(`/weeks/${monday}/options/${objective}/apply`, "POST");
 export const undoWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}/undo`, "POST");

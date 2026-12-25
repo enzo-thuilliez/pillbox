@@ -122,3 +122,19 @@ test("the calendar follows Paris time and skips no day", () => {
   expect(prompt).toContain("dimanche 2026-03-29 (aujourd'hui)\nlundi 2026-03-30\nmardi 2026-03-31");
   expect(prompt).toContain("samedi 2026-03-28\n");
 });
+
+test("the gateway, once set, measures calls without storing the messages", async () => {
+  answers();
+  await ask("Sam est malade");
+  expect(run.mock.lastCall?.[2]).toEqual({});
+
+  answers();
+  const settings = { ...env, AUTH: "none", AI: { run }, AI_GATEWAY: "default" };
+  const headers = { "Content-Type": "application/json" };
+  const body = JSON.stringify({ text: "Sam est malade" });
+  await app.request("/api/copilot", { method: "POST", headers, body }, settings);
+  expect(run.mock.lastCall?.[2]).toEqual({
+    gateway: { id: "default", collectLog: true, metadata: { request: "new" } },
+    extraHeaders: { "cf-aig-collect-log-payload": "false" },
+  });
+});

@@ -19,11 +19,9 @@ apps/web          React + TS + Vite (Cloudflare Pages). UI in French.
 apps/api          Cloudflare Worker: REST API, D1, Access JWT check, LLM orchestration
 packages/schema   Zod schemas: employees, rules, events, schedules (source of truth, ADR-004)
 services/solver   Python, FastAPI, OR-Tools CP-SAT (Hugging Face Space). Stateless (ADR-002)
-evals/            LLM extraction dataset + runner; solver golden cases
-docs/             architecture, privacy, runbooks
+evals/            LLM extraction dataset + runner
+docs/             images for the README
 ```
-
-(`evals/` arrives with #13; `docs/` does not exist yet.)
 
 ## Hard rules
 

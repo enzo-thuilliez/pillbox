@@ -1,38 +1,13 @@
 import { z } from "zod";
 import { absenceInputSchema } from "./absence";
-import { employeeIdSchema, halfHourSchema } from "./common";
-
-/** A date on which more staff than usual is needed. */
-export const peakSchema = z
-  .strictObject({
-    date: z.iso.date(),
-    start: halfHourSchema,
-    end: halfHourSchema,
-    staff: z.int().min(1).max(20).describe("How many people must be present at the same time"),
-  })
-  .refine((peak) => peak.start < peak.end, {
-    path: ["end"],
-    message: "a peak must end after it starts",
-  });
-
-/** Two employees trade a day: each one works the other's shifts. */
-export const swapSchema = z
-  .strictObject({
-    employee_id: employeeIdSchema,
-    date: z.iso.date().describe("The day employee_id gives away"),
-    other_employee_id: employeeIdSchema,
-    other_date: z.iso.date().describe("The day other_employee_id gives in return"),
-  })
-  .refine((swap) => swap.employee_id !== swap.other_employee_id, {
-    path: ["other_employee_id"],
-    message: "a swap needs two different employees",
-  });
+import { peakInputSchema } from "./peak";
+import { swapInputSchema } from "./swap";
 
 const absence = z.strictObject({ type: z.literal("absence"), data: absenceInputSchema });
-const peak = z.strictObject({ type: z.literal("peak"), data: peakSchema });
-const swap = z.strictObject({ type: z.literal("swap"), data: swapSchema });
+const peak = z.strictObject({ type: z.literal("peak"), data: peakInputSchema });
+const swap = z.strictObject({ type: z.literal("swap"), data: swapInputSchema });
 
-/** What a request to the copilot becomes (ADR-003). Every field of `data` is required. */
+/** What a request to the copilot becomes (ADR-003). Only the times of an absence are optional. */
 export const eventSchema = z.discriminatedUnion("type", [absence, peak, swap]);
 export type Event = z.infer<typeof eventSchema>;
 export const eventTypeSchema = z.enum(["absence", "peak", "swap"]);
@@ -41,14 +16,14 @@ export type EventType = z.infer<typeof eventTypeSchema>;
 const events = {
   absence: {
     schema: absenceInputSchema,
-    description: "An employee is away for one or more whole days.",
+    description: "An employee is away for one or more whole days, or for part of a single day.",
   },
   peak: {
-    schema: peakSchema,
+    schema: peakInputSchema,
     description: "More staff than usual is needed during a time slot.",
   },
   swap: {
-    schema: swapSchema,
+    schema: swapInputSchema,
     description: "Two employees trade a working day.",
   },
 } satisfies Record<EventType, { schema: z.ZodObject; description: string }>;
@@ -63,17 +38,27 @@ export function readDraft(
 ): { event: Event } | { data: Record<string, unknown>; missing: string[] } {
   const fields = Object.entries<z.ZodType>(events[type].schema.shape);
   const data: Record<string, unknown> = {};
+  const missing = new Set<string>();
   for (const [field, schema] of fields) {
-    const result = schema.safeParse(input[field]);
-    if (result.success) data[field] = result.data;
+    // A model may write null for what it does not know.
+    const result = schema.safeParse(input[field] ?? undefined);
+    if (!result.success) missing.add(field);
+    else if (result.data !== undefined) data[field] = result.data;
   }
-  if (fields.every(([field]) => field in data)) {
+  // A few hours away are on a single day: no need to ask for the last one.
+  if (type === "absence" && (data.start_time || data.end_time) && data.start_date) {
+    if (missing.delete("end_date")) data.end_date = data.start_date;
+  }
+  if (missing.size === 0) {
     const result = eventSchema.safeParse({ type, data });
     if (result.success) return { event: result.data };
     // Valid one by one but not together, e.g. an end before the start: ask again.
-    for (const { path } of result.error.issues) delete data[String(path[1])];
+    for (const { path } of result.error.issues) {
+      delete data[String(path[1])];
+      missing.add(String(path[1]));
+    }
   }
-  return { data, missing: fields.map(([field]) => field).filter((field) => !(field in data)) };
+  return { data, missing: fields.map(([field]) => field).filter((field) => missing.has(field)) };
 }
 
 /**

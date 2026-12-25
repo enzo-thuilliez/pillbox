@@ -15,9 +15,15 @@ export const formatTime = (time: string) =>
 
 export const formatHours = (hours: number) => `${hours.toLocaleString("fr-FR")} h`;
 
-export function weekHours(schedule: WeekSchedule, employeeId: string): number {
-  return Object.values(schedule[employeeId] ?? {})
-    .flat()
+/** Hours planned in the week, without the days away. */
+export function weekHours(
+  schedule: WeekSchedule,
+  employeeId: string,
+  absentDays: Day[] = [],
+): number {
+  return daySchema.options
+    .filter((day) => !absentDays.includes(day))
+    .flatMap((day) => schedule[employeeId]?.[day] ?? [])
     .reduce((total, shift) => total + toHours(shift.end) - toHours(shift.start), 0);
 }
 

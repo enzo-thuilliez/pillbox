@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "evals"
   ],
   "scripts": {
     "dev:web": "npm run dev -w @pillbox/web",
@@ -22,6 +23,7 @@
     "typecheck": "npm run typecheck:ts && npm run typecheck:py",
     "typecheck:ts": "npm run typecheck --workspaces",
     "typecheck:py": "uv run --directory services/solver mypy",
+    "evals": "npm run evals -w @pillbox/evals",
     "test": "npm run test:ts && npm run test:py",
     "test:ts": "npm run test --workspaces",
     "test:py": "uv run --directory services/solver pytest"

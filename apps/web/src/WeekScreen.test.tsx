@@ -1,8 +1,8 @@
-import type { Absence, Employee, Option, WeekPlan } from "@pillbox/schema";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { Absence, Employee, Option, Peak, Swap, WeekPlan } from "@pillbox/schema";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import { currentMonday } from "./dates";
+import { addDays, currentMonday } from "./dates";
 
 const monday = currentMonday();
 const morning = [{ start: "08:30", end: "12:30" }];
@@ -27,6 +27,8 @@ const option = (objective: Option["objective"], schedule: Option["schedule"]): O
 
 let plan: WeekPlan;
 let absences: Absence[];
+let peaks: Peak[];
+let swaps: Swap[];
 /** Answers per "METHOD /path"; a number is an error status with its code. */
 let routes: Record<string, (body: string) => unknown>;
 const calls: string[] = [];
@@ -38,17 +40,36 @@ beforeEach(() => {
   location.hash = "";
   calls.length = 0;
   absences = [];
+  peaks = [];
+  swaps = [];
   plan = {
     monday,
     week: "A",
     schedule: { E1: { monday: morning }, E2: { tuesday: morning } },
+    closed_days: [],
     absent_days: {},
+    absent_hours: {},
+    extra_hours: {},
     applied: false,
   };
   const week = `/api/weeks/${monday}`;
   routes = {
     "GET /api/employees": () => [person("E1", "Sam"), person("E2", "Lou")],
     "GET /api/absences": () => absences,
+    "GET /api/peaks": () => peaks,
+    "GET /api/swaps": () => swaps,
+    "POST /api/swaps": (body) => {
+      swaps = [{ id: "S1", ...JSON.parse(body) }];
+      return swaps[0];
+    },
+    "POST /api/peaks": (body) => {
+      peaks = [{ id: "P1", ...JSON.parse(body) }];
+      return peaks[0];
+    },
+    "DELETE /api/peaks/P1": () => {
+      peaks = [];
+      return new Response(null, { status: 204 });
+    },
     [`GET ${week}`]: () => plan,
     "POST /api/absences": (body) => {
       absences = [{ id: "A1", ...JSON.parse(body) }];
@@ -94,6 +115,8 @@ test("from an absence to an applied schedule, and back", async () => {
   await click("Enregistrer");
   await screen.findByText(/^Sam : congés/);
   expect(screen.getByText("Absent·e")).toBeDefined();
+  // The hours planned on the day away no longer count.
+  expect(screen.getByRole("row", { name: /^Sam/ }).lastElementChild?.textContent).toBe("0 h");
 
   await click("Proposer des plannings");
   const card = await screen.findByText("1 journée modifiée pour 1 personne.");
@@ -111,6 +134,8 @@ test("from an absence to an applied schedule, and back", async () => {
 
   await click("Annuler la dernière modification");
   await screen.findByText("8h30 – 12h30");
+  // Some options had a schedule: there was nothing to explain.
+  expect(calls.some((call) => call.endsWith("/explain"))).toBe(false);
 });
 
 test("an absence confirmed in the chat gets its options at once", async () => {
@@ -135,6 +160,97 @@ test("an option that no longer fits the absences says so", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/Relancez le calcul/);
 });
 
+test("a day is closed, then opened again", async () => {
+  const sent: string[] = [];
+  routes[`PUT /api/weeks/${monday}/days/monday`] = (body) => {
+    sent.push(body);
+    plan = { ...plan, closed_days: JSON.parse(body).closed ? ["monday"] : [] };
+    return new Response(null, { status: 204 });
+  };
+  render(<App />);
+  await click("Fermer un jour");
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findAllByRole("cell", { name: "Fermé" })).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: /^Ouvrir le lun/ }));
+  await waitFor(() => expect(screen.queryByRole("cell", { name: "Fermé" })).toBeNull());
+  expect(sent).toEqual(['{"closed":true}', '{"closed":false}']);
+});
+
+test("printing shows the schedule in force, not an option", async () => {
+  const printed = vi.fn(() => screen.queryByText(/^avant :/) === null);
+  vi.stubGlobal("print", printed);
+  render(<App />);
+  await click("Proposer des plannings");
+  await screen.findAllByText(/^avant :/);
+  await click("Imprimer");
+  expect(printed).toHaveReturnedWith(true);
+});
+
+test("a peak is added to the week, then deleted", async () => {
+  render(<App />);
+  await click("Ajouter un renfort");
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("À"), { target: { value: "15:00" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  await dialog.findByRole("alert"); // it would end before it starts
+  expect(peaks).toEqual([]);
+
+  fireEvent.change(dialog.getByLabelText("À"), { target: { value: "18:30" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  await screen.findByText(/de 16h à 18h30, 4 personnes présentes/);
+  expect(peaks).toEqual([{ id: "P1", date: monday, start: "16:00", end: "18:30", staff: 4 }]);
+
+  fireEvent.click(screen.getByRole("button", { name: /^Supprimer le renfort/ }));
+  await waitFor(() => expect(screen.queryByText("Renforts")).toBeNull());
+});
+
+test("a swap needs two people and two days", async () => {
+  render(<App />);
+  await click("Ajouter un échange");
+  const dialog = within(screen.getByRole("dialog"));
+  const save = () => fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  const other = dialog.getByRole("combobox", { name: "Avec qui ?" });
+  fireEvent.change(other, { target: { value: "E1" } });
+  save();
+  await dialog.findByText("Choisissez deux personnes différentes.");
+
+  fireEvent.change(other, { target: { value: "E2" } });
+  save();
+  await screen.findByText(/^Sam cède le .*, Lou cède le/);
+  const [date, other_date] = [monday, addDays(monday, 1)];
+  expect(swaps).toEqual([
+    { id: "S1", employee_id: "E1", date, other_employee_id: "E2", other_date },
+  ]);
+});
+
+test("a week without any schedule says what blocks it", async () => {
+  const week = `/api/weeks/${monday}`;
+  routes[`POST ${week}/options/fewest_changes`] = () => option("fewest_changes", null);
+  routes["GET /api/rules"] = () => [];
+  routes[`POST ${week}/explain`] = () => ({
+    status: "optimal",
+    rules: [],
+    hours: [{ employee_id: "E2", extra_hours: 4 }],
+    staff: [],
+  });
+  render(<App />);
+  await click("Proposer des plannings");
+  await screen.findByText("Faire travailler Lou 4 h de plus que prévu");
+
+  // Accepting the hours computes again at once.
+  routes[`POST ${week}/extra-hours`] = (body) => {
+    expect(JSON.parse(body)).toEqual([{ employee_id: "E2", extra_hours: 4 }]);
+    plan = { ...plan, extra_hours: { E2: 4 } };
+    return plan;
+  };
+  routes[`POST ${week}/options/fewest_changes`] = () =>
+    option("fewest_changes", { E1: {}, E2: { tuesday: evening } });
+  await click("Accepter ces heures pour cette semaine");
+  await screen.findByText(/journées? modifiées? pour/);
+  expect(screen.getByText(/^Lou : 4 h de plus/)).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Ce qui bloque" })).toBeNull();
+});
+
 test("the first visit asks whether the week is A or B", async () => {
   let cycle = "";
   routes[`GET /api/weeks/${monday}`] = () =>
@@ -157,4 +273,31 @@ test("the navigation leads to the reference schedule", async () => {
   location.hash = "#reference";
   fireEvent(window, new HashChangeEvent("hashchange"));
   await screen.findByRole("button", { name: "Modifier Sam, lundi : 8h30 – 12h30" });
+});
+
+test("an absence of a few hours keeps the rest of the day", async () => {
+  routes["POST /api/absences"] = (body) => {
+    absences = [{ id: "A1", ...JSON.parse(body) }];
+    plan = {
+      ...plan,
+      schedule: { ...plan.schedule, E1: { monday: [{ start: "08:30", end: "10:30" }] } },
+      absent_hours: { E1: [{ day: "monday", start: "10:30", end: "12:30" }] },
+    };
+    return absences[0];
+  };
+  render(<App />);
+  await click("Ajouter une absence");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Quelques heures seulement" }));
+  expect(screen.queryByLabelText("Dernier jour (inclus)")).toBeNull();
+  fireEvent.change(screen.getByLabelText("De"), { target: { value: "10:30" } });
+  fireEvent.change(screen.getByLabelText("À"), { target: { value: "10:00" } });
+  await click("Enregistrer");
+  await screen.findByText("L'heure de fin doit être après l'heure de début.");
+  fireEvent.change(screen.getByLabelText("À"), { target: { value: "12:30" } });
+  await click("Enregistrer");
+
+  await screen.findByText(/^Sam : congés, le .*, de 10h30 à 12h30$/);
+  expect(absences[0]).toMatchObject({ start_date: monday, end_date: monday });
+  expect(screen.getByText("8h30 – 10h30")).toBeDefined();
+  expect(screen.getByText("absent·e : 10h30 – 12h30")).toBeDefined();
 });

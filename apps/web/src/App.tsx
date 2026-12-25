@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isDemo } from "./demo";
 import { ReferenceScreen } from "./ReferenceScreen";
 import { RulesScreen } from "./RulesScreen";
 import { TeamScreen } from "./TeamScreen";
@@ -32,6 +33,12 @@ export function App() {
           </a>
         ))}
       </nav>
+      {isDemo() && (
+        <p className="demo" role="note">
+          Démonstration avec une équipe inventée, remise à zéro chaque nuit. Tout le monde voit ce
+          que vous saisissez : n'entrez aucun vrai nom.
+        </p>
+      )}
       <main>{current && <current.Screen />}</main>
     </>
   );

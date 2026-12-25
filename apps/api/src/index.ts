@@ -1,56 +1,27 @@
-import { absenceInputSchema, employeeInputSchema, ruleInputSchema } from "@pillbox/schema";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { requireAccess } from "./auth";
+import { backup } from "./backup";
 import { copilot } from "./copilot";
 import type { AppEnv } from "./env";
-import { keyOf, resourceRoutes } from "./resource";
+import { resourceRoutes } from "./resource";
+import { absences, employees, peaks, rules } from "./resources";
 import { schedule } from "./schedule";
+import { swaps } from "./swaps";
 import { cycle, weeks } from "./weeks";
-
-const employees = resourceRoutes({
-  table: "employees",
-  prefix: "E",
-  input: employeeInputSchema,
-  toRow: (employee) => ({ ...employee, active: Number(employee.active) }),
-  fromRow: ({ id, ...row }) => employeeInputSchema.parse({ ...row, active: row.active === 1 }),
-});
-
-const rules = resourceRoutes({
-  table: "rules",
-  prefix: "R",
-  input: ruleInputSchema,
-  toRow: ({ employee_id, active, ...definition }) => ({
-    employee_id: keyOf(employee_id),
-    active: Number(active),
-    definition: JSON.stringify(definition),
-  }),
-  fromRow: (row) =>
-    ruleInputSchema.parse({
-      ...JSON.parse(String(row.definition)),
-      employee_id: `E${row.employee_id}`,
-      active: row.active === 1,
-    }),
-});
-
-const absences = resourceRoutes({
-  table: "absences",
-  prefix: "A",
-  input: absenceInputSchema,
-  toRow: (absence) => ({ ...absence, employee_id: keyOf(absence.employee_id) }),
-  fromRow: ({ id, ...row }) =>
-    absenceInputSchema.parse({ ...row, employee_id: `E${row.employee_id}` }),
-});
 
 const app = new Hono<AppEnv>()
   .basePath("/api")
   .get("/health", (c) => c.json({ status: "ok" }))
   .use(requireAccess)
-  .route("/employees", employees)
-  .route("/rules", rules)
-  .route("/absences", absences)
+  .route("/employees", resourceRoutes(employees))
+  .route("/rules", resourceRoutes(rules))
+  .route("/absences", resourceRoutes(absences))
+  .route("/peaks", resourceRoutes(peaks))
+  .route("/swaps", swaps)
   .route("/schedule", schedule)
   .route("/copilot", copilot)
+  .route("/backup", backup)
   .route("/cycle", cycle)
   .route("/weeks", weeks);
 

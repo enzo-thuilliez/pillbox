@@ -3,12 +3,12 @@ import {
   type Day,
   daySchema,
   type Employee,
+  explainResponseSchema,
   mondaySchema,
   type Option,
   objectiveSchema,
   type Role,
   type SolveRequest,
-  type SolveResponse,
   solveRequestSchema,
   solveResponseSchema,
   type Week,
@@ -138,15 +138,26 @@ async function solveRequest(
   });
 }
 
-async function callSolver(env: Env, request: SolveRequest): Promise<SolveResponse> {
-  const response = await fetch(`${env.SOLVER_URL}/solve`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    signal: AbortSignal.timeout(SOLVER_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`solver answered ${response.status}`);
-  return solveResponseSchema.parse(await response.json());
+/** Null when the solver fails or does not answer in time. */
+async function callSolver<Answer>(
+  env: Env,
+  path: "/solve" | "/explain",
+  request: SolveRequest,
+  answer: z.ZodType<Answer>,
+): Promise<Answer | null> {
+  try {
+    const response = await fetch(`${env.SOLVER_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(SOLVER_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`solver answered ${response.status}`);
+    return answer.parse(await response.json());
+  } catch (error) {
+    console.error("solver call failed", error instanceof Error ? error.name : "unknown");
+    return null;
+  }
 }
 
 /** Packers have fixed hours: the solver ignores them, and they stay as planned unless away. */
@@ -168,6 +179,7 @@ function withPackers(schedule: WeekSchedule, { plan, employees }: WeekState): We
 }
 
 const noCycle = (c: Context) => c.json({ error: "cycle_not_set" }, 409);
+const noSolver = (c: Context) => c.json({ error: "solver_unavailable" }, 503);
 
 export const cycle = new Hono<AppEnv>()
   .get("/", async (c) => c.json(await c.env.DB.prepare("SELECT week_a_monday FROM cycle").first()))
@@ -196,13 +208,8 @@ export const weeks = new Hono<AppEnv>()
     if (!state) return noCycle(c);
     const request = await solveRequest(c.env.DB, state, objective);
 
-    let response: SolveResponse;
-    try {
-      response = await callSolver(c.env, request);
-    } catch (error) {
-      console.error("solver call failed", error instanceof Error ? error.name : "unknown");
-      return c.json({ error: "solver_unavailable" }, 503);
-    }
+    const response = await callSolver(c.env, "/solve", request, solveResponseSchema);
+    if (!response) return noSolver(c);
 
     const { met_preferences, ...rest } = response;
     const option: Option = {
@@ -218,6 +225,15 @@ export const weeks = new Hono<AppEnv>()
       .bind(monday, objective, ...(option.schedule ? [JSON.stringify(option.schedule)] : []))
       .run();
     return c.json(option);
+  })
+
+  // Why there is no option: what would have to give. It changes nothing.
+  .post("/:monday/explain", weekParam, async (c) => {
+    const state = await readWeek(c.env.DB, c.req.valid("param").monday);
+    if (!state) return noCycle(c);
+    const request = await solveRequest(c.env.DB, state, "fewest_changes");
+    const explanation = await callSolver(c.env, "/explain", request, explainResponseSchema);
+    return explanation ? c.json(explanation) : noSolver(c);
   })
 
   // Applies what the solver proposed, not what the client sends: hard constraints hold.

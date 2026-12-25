@@ -185,3 +185,15 @@ ones, supersede them instead.
 - **Consequences:** Nothing to enter for a usual year. The two extra holidays of Alsace-Moselle and
   a closure of a few hours are not covered; a full day can be closed by hand. On-call duty is not
   planned.
+
+## ADR-018: The browser warns about contradictory rules, the solver decides
+
+- **Status:** accepted (2026-12-25)
+- **Context:** Rules that contradict each other only showed when a week had no schedule, after a
+  long computation. Asking the solver at each entry would be slow, and slower when it is asleep.
+- **Decision:** `packages/schema` works out what the mandatory rules make impossible in an ordinary
+  week: a day someone must be present but cannot work, hours that do not fit the contract, a time
+  with too few people left. It only reports what is certain. The user may save the rule anyway.
+- **Consequences:** The warning is instant and needs no service, but opening hours and shift limits
+  now exist in two places. `conflicts.json` is checked by the tests of both sides, so they cannot
+  drift unnoticed on those cases. No warning does not mean that a schedule exists.

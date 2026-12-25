@@ -1,9 +1,15 @@
-import type { Employee, Rule, RuleInput } from "@pillbox/schema";
-import { useCallback, useEffect, useState } from "react";
+import {
+  type Conflict,
+  type Employee,
+  findConflicts,
+  type Rule,
+  type RuleInput,
+} from "@pillbox/schema";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { addRule, deleteRule, getEmployees, getRules, putRule } from "./api";
 import { PRIORITY_LABELS } from "./labels";
 import { RuleForm } from "./RuleForm";
-import { describeRule } from "./rules";
+import { describeConflict, describeRule } from "./rules";
 
 /** What the solver must respect, or should try to, for each person. */
 export function RulesScreen() {
@@ -40,6 +46,20 @@ export function RulesScreen() {
     await load();
   }
 
+  const conflicts = useMemo(() => (data ? findConflicts(data.employees, data.rules) : []), [data]);
+  const describe = (conflict: Conflict) =>
+    describeConflict(conflict, (id) => data?.employees.find((person) => person.id === id)?.name);
+
+  /** Only what the rule adds to the conflicts already on screen. */
+  function findIssues(input: RuleInput): string[] {
+    if (!data) return [];
+    const others = data.rules.filter(({ id }) => id !== editing?.rule?.id);
+    const known = new Set(conflicts.map(describe));
+    return findConflicts(data.employees, [...others, input])
+      .map(describe)
+      .filter((sentence) => !known.has(sentence));
+  }
+
   return (
     <>
       <header>
@@ -51,6 +71,20 @@ export function RulesScreen() {
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Chargement des règles…</p>}
       {data?.employees.length === 0 && <p>Ajoutez d'abord des personnes à l'équipe.</p>}
+      {conflicts.length > 0 && (
+        <section className="panel" aria-label="Règles contradictoires">
+          <h2>Des règles se contredisent</h2>
+          <ul className="reasons">
+            {conflicts.map(describe).map((sentence) => (
+              <li key={sentence}>{sentence}</li>
+            ))}
+          </ul>
+          <p className="hint">
+            Une semaine ordinaire n'a aucun planning possible. Modifiez ou désactivez une des règles
+            obligatoires concernées.
+          </p>
+        </section>
+      )}
       {data?.employees.map((employee) => {
         const rules = data.rules.filter((rule) => rule.employee_id === employee.id);
         return (
@@ -84,7 +118,14 @@ export function RulesScreen() {
           </section>
         );
       })}
-      {editing && <RuleForm {...editing} onSave={save} onClose={() => setEditing(undefined)} />}
+      {editing && (
+        <RuleForm
+          {...editing}
+          findIssues={findIssues}
+          onSave={save}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </>
   );
 }

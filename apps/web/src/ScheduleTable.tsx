@@ -1,4 +1,5 @@
 import {
+  type AbsentHours,
   type Day,
   daySchema,
   type Employee,
@@ -25,13 +26,15 @@ interface Props {
   /** The Monday of a dated week, to show the dates. */
   monday?: string;
   absentDays?: Record<string, Day[]>;
+  absentHours?: Record<string, AbsentHours[]>;
   /** The schedule to compare with: the days that differ stand out. */
   before?: WeekSchedule | undefined;
   onEdit?: (employee: Employee, day: Day) => void;
 }
 
 export function ScheduleTable(props: Props) {
-  const { employees, schedule, week, monday, absentDays = {}, before, onEdit } = props;
+  const { employees, schedule, week, monday, before, onEdit } = props;
+  const { absentDays = {}, absentHours = {} } = props;
   return (
     <div className="table-scroll">
       <table>
@@ -83,12 +86,14 @@ export function ScheduleTable(props: Props) {
                   );
                 }
                 const previous = before?.[employee.id]?.[day] ?? [];
+                const away = absentHours[employee.id]?.filter((hours) => hours.day === day) ?? [];
                 const changed = before !== undefined && !sameShifts(previous, shifts);
                 return (
                   <td key={day} className={changed ? "changed" : undefined}>
                     <div className="day">
                       <Halves shifts={shifts} />
                     </div>
+                    {away.length > 0 && <small>absent·e : {formatShifts(away)}</small>}
                     {changed && <small>avant : {formatShifts(previous)}</small>}
                   </td>
                 );
@@ -96,7 +101,11 @@ export function ScheduleTable(props: Props) {
               <Total
                 worked={weekHours(schedule, employee.id, absentDays[employee.id])}
                 // An absence takes hours off the contract: there is nothing to compare with.
-                contract={absentDays[employee.id] ? undefined : contractHours(employee, week)}
+                contract={
+                  absentDays[employee.id] || absentHours[employee.id]
+                    ? undefined
+                    : contractHours(employee, week)
+                }
               />
             </tr>
           ))}
@@ -108,10 +117,14 @@ export function ScheduleTable(props: Props) {
 
 function Halves({ shifts }: { shifts: Shift[] }) {
   const [morning, afternoon] = splitDay(shifts);
+  // A few hours away can cut a day into three.
+  const rest = shifts.slice(2);
   return (
     <>
       <span className={morning && "shift"}>{morning && formatShift(morning)}</span>
-      <span className={afternoon && "shift"}>{afternoon && formatShift(afternoon)}</span>
+      <span className={afternoon && "shift"}>
+        {afternoon && [afternoon, ...rest].map(formatShift).join(", ")}
+      </span>
     </>
   );
 }

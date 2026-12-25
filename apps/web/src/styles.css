@@ -369,7 +369,7 @@ nav [aria-current] {
   background: none;
 }
 
-.changed small {
+.day ~ small {
   display: block;
   padding: 0 4px 6px;
   color: var(--muted);

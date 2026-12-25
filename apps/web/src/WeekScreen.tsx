@@ -387,6 +387,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           week={plan.week}
           monday={monday}
           absentDays={plan.absent_days}
+          absentHours={plan.absent_hours}
         />
       )}
       {adding === "absence" && (

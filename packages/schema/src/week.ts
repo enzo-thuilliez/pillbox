@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Day, Week } from "./common";
 import type { WeekSchedule } from "./schedule";
-import type { Objective, SolveResponse } from "./solver";
+import type { AbsentHours, Objective, SolveResponse } from "./solver";
 
 /** A week is identified by its Monday. */
 export const mondaySchema = z.iso
@@ -19,6 +19,8 @@ export interface WeekPlan {
   schedule: WeekSchedule;
   /** Days away, by employee ID. */
   absent_days: Record<string, Day[]>;
+  /** Parts of days away, by employee ID. The schedule leaves them out. */
+  absent_hours: Record<string, AbsentHours[]>;
   /** Whether an option was applied, and can be undone. */
   applied: boolean;
 }

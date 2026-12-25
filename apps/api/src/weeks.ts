@@ -1,4 +1,6 @@
 import {
+  type AbsentHours,
+  cutShifts,
   cycleSchema,
   type Day,
   daySchema,
@@ -68,10 +70,16 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
       .all<{ id: number; role: Role; hours_a: number; hours_b: number }>(),
     db
       .prepare(
-        "SELECT employee_id, start_date, end_date FROM absences WHERE start_date <= ? AND end_date >= ?",
+        "SELECT employee_id, start_date, end_date, start_time, end_time FROM absences WHERE start_date <= ? AND end_date >= ?",
       )
       .bind(dateOf(monday, daySchema.options.length - 1), monday)
-      .all<{ employee_id: number; start_date: string; end_date: string }>(),
+      .all<{
+        employee_id: number;
+        start_date: string;
+        end_date: string;
+        start_time: string | null;
+        end_time: string | null;
+      }>(),
     db
       .prepare("SELECT date, start, end, staff FROM peaks WHERE date BETWEEN ? AND ? ORDER BY id")
       .bind(monday, dateOf(monday, daySchema.options.length - 1))
@@ -87,10 +95,20 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
   ]);
 
   const absentDays: Record<string, Day[]> = {};
+  const absentHours: Record<string, AbsentHours[]> = {};
+  // A copy: the reference keeps the hours away, which come off the contract.
+  const schedule: WeekSchedule = version ? JSON.parse(version.schedule) : { ...reference[week] };
   for (const [day, date] of dates) {
-    for (const { employee_id, start_date, end_date } of absences.results) {
+    for (const { employee_id, start_date, end_date, start_time, end_time } of absences.results) {
       if (date < start_date || date > end_date) continue;
       const id = `E${employee_id}`;
+      if (start_time && end_time) {
+        const hours = { start: start_time, end: end_time };
+        absentHours[id] = [...(absentHours[id] ?? []), { day, ...hours }];
+        const shifts = schedule[id]?.[day];
+        if (shifts) schedule[id] = { ...schedule[id], [day]: cutShifts(shifts, hours) };
+        continue;
+      }
       absentDays[id] ??= [];
       if (!absentDays[id].includes(day)) absentDays[id].push(day);
     }
@@ -112,8 +130,9 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
     plan: {
       monday,
       week,
-      schedule: version ? JSON.parse(version.schedule) : reference[week],
+      schedule,
       absent_days: absentDays,
+      absent_hours: absentHours,
       applied: version !== null,
     },
     reference: reference[week],
@@ -161,6 +180,7 @@ async function solveRequest(
     employees: placed.map((employee) => ({
       ...employee,
       absent_days: plan.absent_days[employee.id] ?? [],
+      absent_hours: plan.absent_hours[employee.id] ?? [],
     })),
     rules: rules
       .map((rule) => ({
@@ -213,12 +233,20 @@ async function callSolver<Answer>(
  */
 function stillFits(schedule: WeekSchedule, { plan, employees, peaks, trades }: WeekState): boolean {
   const works = (id: string, day: Day) => Boolean(schedule[id]?.[day]?.length);
-  const awayWorks = Object.entries(plan.absent_days).some(([id, days]) =>
-    days.some((day) => works(id, day)),
-  );
+  const awayWorks =
+    Object.entries(plan.absent_days).some(([id, days]) => days.some((day) => works(id, day))) ||
+    Object.entries(plan.absent_hours).some(([id, away]) =>
+      away.some(({ day, start, end }) =>
+        schedule[id]?.[day]?.some((shift) => shift.start < end && start < shift.end),
+      ),
+    );
   const traded = trades.every(
     ({ day, off, on }) =>
-      !works(off, day) && (works(on, day) || Boolean(plan.absent_days[on]?.includes(day))),
+      !works(off, day) &&
+      (works(on, day) ||
+        Boolean(plan.absent_days[on]?.includes(day)) ||
+        // The rest of the day may be too short for a shift.
+        Boolean(plan.absent_hours[on]?.some((away) => away.day === day))),
   );
   const placed = employees.filter(({ role }) => role !== "packer");
   // Headcount only changes when a shift starts or ends: checking those times is enough.

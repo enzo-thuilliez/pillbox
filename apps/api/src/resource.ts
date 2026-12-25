@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { AppEnv } from "./env";
 import { validate } from "./validate";
 
-type Column = string | number;
+type Column = string | number | null;
 type Row = Record<string, unknown> & { id: number };
 
 interface Resource<Schema extends z.ZodType> {

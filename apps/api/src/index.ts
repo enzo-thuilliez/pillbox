@@ -43,9 +43,18 @@ const absences = resourceRoutes({
   table: "absences",
   prefix: "A",
   input: absenceInputSchema,
-  toRow: (absence) => ({ ...absence, employee_id: keyOf(absence.employee_id) }),
-  fromRow: ({ id, ...row }) =>
-    absenceInputSchema.parse({ ...row, employee_id: `E${row.employee_id}` }),
+  toRow: ({ start_time = null, end_time = null, ...absence }) => ({
+    ...absence,
+    employee_id: keyOf(absence.employee_id),
+    start_time,
+    end_time,
+  }),
+  fromRow: ({ id, start_time, end_time, ...row }) =>
+    absenceInputSchema.parse({
+      ...row,
+      employee_id: `E${row.employee_id}`,
+      ...(start_time !== null && { start_time, end_time }),
+    }),
 });
 
 const peaks = resourceRoutes({

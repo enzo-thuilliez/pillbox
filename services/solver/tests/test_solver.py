@@ -8,8 +8,9 @@ from fastapi.testclient import TestClient
 
 from pillbox_solver.app import app
 from pillbox_solver.calendar import Day, open_slots, to_minutes
-from pillbox_solver.rules import is_covered, slots_to_work
+from pillbox_solver.rules import can_come, is_away, is_covered, slots_to_work
 from pillbox_solver.schemas import (
+    Moment,
     Objective,
     Reason,
     Role,
@@ -34,6 +35,16 @@ def with_absence(employee_id: str, *days: Day, **changes: Any) -> SolveRequest:
     for employee in employees:
         if employee["id"] == employee_id:
             employee["absent_days"] = days
+    return changed(employees=employees, **changes)
+
+
+def with_hours_away(
+    employee_id: str, day: Day, start: str, end: str, **changes: Any
+) -> SolveRequest:
+    employees = [employee.model_dump() for employee in GOLDEN.employees]
+    for employee in employees:
+        if employee["id"] == employee_id:
+            employee["absent_hours"] = [{"day": day, "start": start, "end": end}]
     return changed(employees=employees, **changes)
 
 
@@ -65,7 +76,10 @@ def assert_hard_constraints(request: SolveRequest, schedule: WeekSchedule) -> No
         worked = sum(is_covered(week[day], slot) for day in Day for slot in open_slots(day))
         assert worked == slots_to_work(employee, request.reference)
         for day, shifts in week.items():
-            assert not (shifts and day in employee.absent_days)
+            assert not any(
+                is_away(employee, day, slot) and is_covered(shifts, slot)
+                for slot in open_slots(day)
+            )
             for shift in shifts:
                 length = to_minutes(shift.end) - to_minutes(shift.start)
                 assert 120 <= length <= 390
@@ -233,3 +247,42 @@ def test_post_solve_returns_a_schedule() -> None:
     response = TestClient(app).post("/solve", json=GOLDEN.model_dump(mode="json"))
     assert response.status_code == 200
     assert response.json()["status"] == "optimal"
+
+
+def test_a_few_hours_away_leave_the_rest_of_the_day() -> None:
+    request = with_hours_away("E4", Day.MONDAY, "14:00", "16:00")
+    schedule = schedule_of(solve(request))
+    assert_hard_constraints(request, schedule)
+    assert schedule["E4"][Day.MONDAY]
+    # The two hours planned at that time come off the contract.
+    assert slots_to_work(request.employees[3], request.reference) == 2 * (35 - 2)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "all_day", "morning"),
+    [
+        ("14:00", "16:00", True, True),
+        ("08:30", "12:30", True, True),  # 12:30 to 14:30 is still partly in the morning
+        ("08:30", "13:00", True, False),
+        ("09:00", "19:00", False, False),  # nothing long enough for a shift
+    ],
+)
+def test_who_can_still_come(start: str, end: str, all_day: bool, morning: bool) -> None:
+    employee = with_hours_away("E1", Day.MONDAY, start, end).employees[0]
+    assert can_come(employee, Day.MONDAY) is all_day
+    assert can_come(employee, Day.MONDAY, Moment.MORNING) is morning
+
+
+def test_a_few_hours_away_override_a_rule_and_a_trade_they_make_impossible() -> None:
+    rule = {"id": "R99", "employee_id": "E5", "type": "must_be_present", "priority": "mandatory"}
+    request = with_hours_away(
+        "E5",
+        Day.MONDAY,
+        "09:00",
+        "19:00",
+        rules=[{**rule, "days": ["monday"]}],
+        trades=[{"day": "monday", "off": "E4", "on": "E5"}],
+    )
+    response = solve(request)
+    assert response.schedule is not None
+    assert not response.schedule["E5"][Day.MONDAY]

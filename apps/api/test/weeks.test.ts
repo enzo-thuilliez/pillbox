@@ -92,6 +92,7 @@ test("a week starts from the reference and lists the days away", async () => {
       [packer]: { monday: MORNING, tuesday: MORNING },
     },
     absent_days: { [sam]: ["monday"], [packer]: ["monday"] },
+    absent_hours: {},
     applied: false,
   });
 });
@@ -256,4 +257,33 @@ test("the solver's token goes with the request once it is set", async () => {
   await app.request(`/api${options}/even_days`, { method: "POST" }, settings);
   const headers = new Headers(solver.mock.lastCall?.[1]?.headers);
   expect(headers.get("Authorization")).toBe("Bearer tok");
+});
+
+test("a few hours away leave the rest of the day", async () => {
+  const tuesday = { start_date: "2026-03-10", end_date: "2026-03-10" };
+  for (const employee_id of [sam, packer]) {
+    const absence = { employee_id, type: "other", ...tuesday };
+    const hours = { start_time: "08:30", end_time: "10:00" };
+    const created = await call("POST", "/absences", { ...absence, ...hours });
+    expect(await created.json()).toMatchObject(hours);
+  }
+  const rest = [{ start: "10:00", end: "12:30" }];
+  const plan = await week();
+  expect(plan.schedule).toMatchObject({ [sam]: { tuesday: rest }, [packer]: { tuesday: rest } });
+  const away = [{ day: "tuesday", start: "08:30", end: "10:00" }];
+  expect(plan.absent_hours).toEqual({ [sam]: away, [packer]: away });
+
+  // An option computed without the hours away no longer fits.
+  solverAnswers({ schedule: { [sam]: { tuesday: MORNING } } });
+  await call("POST", `${options}/fewest_changes`);
+  expect(sentToSolver()).toMatchObject({
+    employees: [{ id: sam, absent_hours: away }],
+    reference: { [sam]: { tuesday: MORNING } }, // whole: these hours come off the contract
+  });
+  expect((await call("POST", `${options}/fewest_changes/apply`)).status).toBe(409);
+
+  solverAnswers({ schedule: { [sam]: { tuesday: rest } } });
+  await call("POST", `${options}/fewest_changes`);
+  expect((await call("POST", `${options}/fewest_changes/apply`)).status).toBe(200);
+  expect((await week()).schedule).toMatchObject({ [packer]: { tuesday: rest } });
 });

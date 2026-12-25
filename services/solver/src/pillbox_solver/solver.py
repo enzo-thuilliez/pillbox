@@ -18,11 +18,14 @@ from pillbox_solver.calendar import (
     to_time,
 )
 from pillbox_solver.rules import (
+    MIN_SHIFT_SLOTS,
     PRIORITY_WEIGHTS,
     applies,
     blocks,
+    can_come,
     explain_unmet,
     in_moment,
+    is_away,
     is_covered,
     slots_to_work,
 )
@@ -43,7 +46,6 @@ from pillbox_solver.schemas import (
 )
 
 SHIFTS_PER_DAY = (0, 1)
-MIN_SHIFT_SLOTS = hours_to_slots(2)
 MAX_SHIFT_SLOTS = hours_to_slots(6.5)
 
 STABILITY_WEIGHT = 100
@@ -113,7 +115,7 @@ class WeekModel:
             model.add(end - start <= MAX_SHIFT_SLOTS).only_enforce_if(present)
             model.add(start == 0).only_enforce_if(~present)
             model.add(end == 0).only_enforce_if(~present)
-            if day in employee.absent_days:
+            if not can_come(employee, day):
                 model.add(present == 0)
             if day is Day.SATURDAY:
                 # No shift spans the 13:00-14:00 closure.
@@ -134,6 +136,8 @@ class WeekModel:
             in_shift = [self._shift_covers((employee.id, day, k), index) for k in SHIFTS_PER_DAY]
             works = self.works[employee.id, day, slot] = model.new_bool_var("")
             model.add_max_equality(works, in_shift)
+            if is_away(employee, day, slot):
+                model.add(works == 0)
 
     def _shift_covers(self, shift: tuple[str, Day, int], index: int) -> cp_model.IntVar:
         model = self.model
@@ -158,7 +162,7 @@ class WeekModel:
         for trade in self.request.trades:
             for k in SHIFTS_PER_DAY:
                 self.model.add(self.present[trade.off, trade.day, k] == 0)
-            if trade.day not in self.employees[trade.on].absent_days:  # an absence wins
+            if can_come(self.employees[trade.on], trade.day):  # else the absence wins
                 self.model.add(self.present[trade.on, trade.day, 0] == 1)
 
     def _add_coverage(self) -> None:
@@ -219,7 +223,9 @@ class WeekModel:
                 over = self.model.new_int_var(0, len(works), "")
                 self.model.add(over >= sum(works.values()) - hours_to_slots(rule.hours))
                 return [over]
-            case MustBePresent() if day in self.employees[rule.employee_id].absent_days:
+            case MustBePresent() if not can_come(
+                self.employees[rule.employee_id], day, rule.moment
+            ):
                 return []  # an absence wins
             case MustBePresent():
                 wanted = [var for slot, var in works.items() if in_moment(slot, rule.moment)]
@@ -278,9 +284,9 @@ class WeekModel:
             planned = current.get(employee.id, {})
             changes = self.changes[employee.id] = []
             for day in Day:
-                if day in employee.absent_days:
-                    continue
                 for slot in open_slots(day):
+                    if is_away(employee, day, slot):
+                        continue
                     works = self.works[employee.id, day, slot]
                     was_planned = is_covered(planned.get(day, []), slot)
                     changes.append(1 - works if was_planned else works)

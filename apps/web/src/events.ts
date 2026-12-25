@@ -3,14 +3,16 @@ import { formatShortDate } from "./dates";
 import { ABSENCE_LABELS } from "./labels";
 import { formatTime } from "./shifts";
 
-/** "Sam : maladie, du lun. 4 janv. au jeu. 7 janv." */
+/** "Sam : maladie, du lun. 4 janv. au jeu. 7 janv.", or "le mar. 5 janv., de 14h à 16h" */
 export function describeAbsence(absence: AbsenceInput, name = "Personne inconnue"): string {
-  const { type, start_date, end_date } = absence;
+  const { type, start_date, end_date, start_time, end_time } = absence;
   const dates =
     start_date === end_date
       ? `le ${formatShortDate(start_date)}`
       : `du ${formatShortDate(start_date)} au ${formatShortDate(end_date)}`;
-  return `${name} : ${ABSENCE_LABELS[type].toLowerCase()}, ${dates}`;
+  const times =
+    start_time && end_time ? `, de ${formatTime(start_time)} à ${formatTime(end_time)}` : "";
+  return `${name} : ${ABSENCE_LABELS[type].toLowerCase()}, ${dates}${times}`;
 }
 
 /** "le mar. 5 janv., de 14h à 18h, 4 personnes présentes" */

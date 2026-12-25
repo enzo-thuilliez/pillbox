@@ -1,6 +1,6 @@
-import { CLOSING, OPENING, type PeakInput, peakInputSchema } from "@pillbox/schema";
+import { type PeakInput, peakInputSchema } from "@pillbox/schema";
 import { FormDialog } from "./FormDialog";
-import { formatTime, TIMES } from "./shifts";
+import { OPEN_TIMES, TimeField } from "./TimeField";
 
 interface Props {
   /** Suggested day. */
@@ -8,8 +8,6 @@ interface Props {
   onSave: (peak: PeakInput) => Promise<void>;
   onClose: () => void;
 }
-
-const OPEN_TIMES = TIMES.filter((time) => time >= OPENING && time <= CLOSING);
 
 export function PeakForm({ date, onSave, onClose }: Props) {
   async function submit(fields: FormData) {
@@ -40,27 +38,5 @@ export function PeakForm({ date, onSave, onClose }: Props) {
         <input type="number" name="staff" defaultValue={4} min={1} max={20} required />
       </label>
     </FormDialog>
-  );
-}
-
-interface TimeProps {
-  name: string;
-  label: string;
-  times: string[];
-  time: string;
-}
-
-function TimeField({ name, label, times, time }: TimeProps) {
-  return (
-    <label className="field">
-      {label}
-      <select name={name} defaultValue={time}>
-        {times.map((option) => (
-          <option key={option} value={option}>
-            {formatTime(option)}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

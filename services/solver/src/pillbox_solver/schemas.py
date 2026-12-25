@@ -62,6 +62,14 @@ class Shift(_Model):
 WeekSchedule = dict[EmployeeId, dict[Day, list[Shift]]]
 
 
+class AbsentHours(_Model):
+    """Part of a day away."""
+
+    day: Day
+    start: HalfHour
+    end: HalfHour
+
+
 class Employee(_Model):
     """Someone the solver places. Staff with fixed hours are not part of the problem."""
 
@@ -69,6 +77,7 @@ class Employee(_Model):
     role: Role
     contract_hours: float = Field(ge=0, le=60, multiple_of=0.5)
     absent_days: frozenset[Day] = frozenset()
+    absent_hours: list[AbsentHours] = Field(default=[], max_length=100)
 
 
 class _Rule(_Model):

@@ -34,6 +34,18 @@ const absence = (
   start_date: string,
   end_date = start_date,
 ): Expected => ({ event: { type: "absence", data: { employee_id, type, start_date, end_date } } });
+const hoursAway = (
+  employee_id: string,
+  type: Data<"absence">["type"],
+  date: string,
+  start_time: string,
+  end_time: string,
+): Expected => ({
+  event: {
+    type: "absence",
+    data: { employee_id, type, start_date: date, end_date: date, start_time, end_time },
+  },
+});
 const peak = (date: string, start: string, end: string, staff: number): Expected => ({
   event: { type: "peak", data: { date, start, end, staff } },
 });
@@ -83,6 +95,14 @@ export const CASES: Record<string, Case[]> = {
     {
       text: "Dorian était malade lundi et mardi de cette semaine",
       accept: [absence("E4", "sick", "2026-03-02", "2026-03-03")],
+    },
+    {
+      text: "Alix a un rendez-vous mardi 10 mars de 14h à 16h",
+      accept: [hoursAway("E1", "other", "2026-03-10", "14:00", "16:00")],
+    },
+    {
+      text: "Dorian est malade demain à partir de 16h",
+      accept: [hoursAway("E4", "sick", "2026-03-05", "16:00", "19:30")],
     },
   ],
   "incomplete absences": [

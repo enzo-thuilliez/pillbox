@@ -5,6 +5,8 @@ export interface Env {
   AI_GATEWAY?: string;
   /** Where the solver listens, without a trailing slash. */
   SOLVER_URL: string;
+  /** Shared with the solver, which is on a public address. Not needed locally. */
+  SOLVER_TOKEN?: string;
   AUTH: string;
   /** e.g. `example.cloudflareaccess.com` */
   ACCESS_TEAM_DOMAIN: string;

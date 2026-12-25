@@ -1,0 +1,125 @@
+name: Deploy
+
+# Deploys the solver, the API and the web app from main, and a preview of the web app per pull
+# request. Off until DEPLOY_ENABLED is "true". Everything fits the free plans (ADR-009).
+#
+# One-time setup:
+#   1. Hugging Face: create a Docker Space (free CPU). In its settings, add the secret
+#      SOLVER_TOKEN: a long random value, e.g. from `openssl rand -hex 32`.
+#   2. Cloudflare, from apps/api: `npx wrangler login`, then
+#      `npx wrangler d1 create pillbox --jurisdiction eu` (ADR-005). Keep the ID it prints.
+#   3. From apps/web: `npx wrangler pages project create pillbox --production-branch main`.
+#   4. Cloudflare dashboard, Pages project, Settings: turn on the Access policy, for previews AND
+#      for the pages.dev address itself, with the emails allowed in. Copy its audience (AUD) tag.
+#   5. GitHub, Settings, Secrets and variables, Actions.
+#      Secrets: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Pages: edit),
+#        HF_TOKEN (write access to the Space only).
+#      Variables: HF_SPACE (user/name), SOLVER_URL (https://user-name.hf.space), D1_DATABASE_ID,
+#        ACCESS_TEAM_DOMAIN (example.cloudflareaccess.com), ACCESS_AUD.
+#   6. Add the variable DEPLOY_ENABLED = true, then run this workflow by hand. The web app comes
+#      last: until step 4 is done, the API refuses every request.
+#   7. From apps/api, once: `npx wrangler secret put SOLVER_TOKEN --name pillbox-api`, with the
+#      value of step 1.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [apps/web/**, packages/schema/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  # A deployment that started must finish: its migrations may already have run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  solver:
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Upload to the Space, which rebuilds only if something changed
+        working-directory: services/solver
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: >-
+          uvx --from huggingface_hub==2.8.0 hf upload "$HF_SPACE" . . --repo-type space
+          --include Dockerfile --include .dockerignore --include README.md
+          --include pyproject.toml --include uv.lock --include "src/**/*.py"
+          --delete "*" --commit-message "Deploy ${GITHUB_SHA}"
+
+  api:
+    needs: solver
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+        working-directory: .
+      - name: Use the real database
+        env:
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          [[ "$D1_DATABASE_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "D1_DATABASE_ID is not set"; exit 1; }
+          sed -i "s/00000000-0000-0000-0000-000000000000/$D1_DATABASE_ID/" wrangler.jsonc
+      - run: npx wrangler d1 migrations apply DB --remote
+      - env:
+          ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+          SOLVER_URL: ${{ vars.SOLVER_URL }}
+        run: >-
+          npx wrangler deploy
+          --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
+          --var "ACCESS_AUD:$ACCESS_AUD"
+          --var "SOLVER_URL:$SOLVER_URL"
+
+  web:
+    needs: api
+    # Also runs for pull requests, where the two jobs above are skipped. Forks and Dependabot
+    # do not get the secrets.
+    if: >-
+      !cancelled() && vars.DEPLOY_ENABLED == 'true' &&
+      (needs.api.result == 'success' ||
+        (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+        working-directory: .
+      - run: npm run build
+      - name: Deploy, as production from main and as a preview from any other branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: npx wrangler pages deploy --branch "$BRANCH" --commit-hash "$GITHUB_SHA"

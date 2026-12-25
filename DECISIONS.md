@@ -134,3 +134,15 @@ ones, supersede them instead.
 - **Consequences:** The cause comes from the model, and works without Workers AI. It is one way to
   unblock the week, not the only one. Hard constraints stay on in `/solve`: the user changes a
   rule or an absence, then asks again.
+
+## ADR-014: The web app is the only public entrance
+
+- **Status:** accepted (2026-12-24), completes ADR-006
+- **Context:** The web app calls `/api` on its own address, and Access protects one address at a
+  time. The solver runs on a public Hugging Face address. Preview deployments run code nobody has
+  reviewed yet.
+- **Decision:** The API Worker has no public address: a Pages Function hands `/api` over to it
+  through a service binding, with the Access token, which the API still checks. The solver
+  requires a token shared with the API. Previews get no API at all.
+- **Consequences:** One Access application to set up, and no CORS. A preview shows the screens
+  but no data. Everything deploys from `main` with one workflow, off until the accounts exist.

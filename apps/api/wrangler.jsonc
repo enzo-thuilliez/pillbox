@@ -3,10 +3,13 @@
   "name": "pillbox-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // Only reachable through the web app, which Cloudflare Access protects (ADR-014).
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     // "none" turns authentication off: local development and the public demo only (ADR-006).
     "AUTH": "access",
-    // Set at deployment (#8). While they are empty, every request is refused.
+    // Set by .github/workflows/deploy.yml. While they are empty, every request is refused.
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
     "SOLVER_URL": "",
@@ -23,7 +26,7 @@
       "binding": "DB",
       "database_name": "pillbox",
       // Placeholder, so a deployment cannot create the database outside the EU (ADR-005).
-      // Replaced in #8 with the ID given by `wrangler d1 create pillbox --jurisdiction eu`.
+      // deploy.yml replaces it with the ID given by `wrangler d1 create pillbox --jurisdiction eu`.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }

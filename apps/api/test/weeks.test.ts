@@ -166,3 +166,21 @@ test("a solver failure is reported", async () => {
   solver.mockRejectedValueOnce(new TypeError("unreachable"));
   expect((await call("POST", `${options}/even_days`)).status).toBe(503);
 });
+
+test("the solver explains a week without a schedule, from the same anonymous problem", async () => {
+  const explanation = {
+    status: "optimal",
+    rules: [],
+    hours: [{ employee_id: sam, extra_hours: 2 }],
+    staff: [],
+  };
+  solver.mockResolvedValueOnce(Response.json(explanation));
+  const response = await call("POST", `/weeks/${MONDAY}/explain`);
+  expect(await response.json()).toEqual(explanation);
+  expect(solver.mock.lastCall?.[0]).toBe("http://solver.test/explain");
+  expect(sentToSolver().employees).toHaveLength(1);
+  expect(JSON.stringify(solver.mock.calls)).not.toMatch(/Sam|Lou|secret|2026/);
+
+  solver.mockResolvedValueOnce(new Response(null, { status: 500 }));
+  expect((await call("POST", `/weeks/${MONDAY}/explain`)).status).toBe(503);
+});

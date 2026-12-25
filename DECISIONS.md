@@ -122,3 +122,15 @@ ones, supersede them instead.
   what the solver proposed, by objective: the client cannot send a schedule.
 - **Consequences:** The pattern stays intact when the absence ends. After an option is applied,
   the solver stays close to the applied schedule but still counts hours from the reference.
+
+## ADR-013: The solver finds what blocks a week, and fixed sentences say it
+
+- **Status:** accepted (2026-12-24), narrows ADR-003 for this case
+- **Context:** When a week has no schedule, the user needs to know why. #12 planned a text written
+  by the LLM. An LLM may name the wrong cause, and only IDs could be sent to it.
+- **Decision:** `POST /explain` solves the same model with every hard constraint breakable at a
+  price: mandatory rules give first, then contract hours, then minimum staff. The web app turns
+  the result into fixed French sentences with the real names. No LLM call.
+- **Consequences:** The cause comes from the model, and works without Workers AI. It is one way to
+  unblock the week, not the only one. Hard constraints stay on in `/solve`: the user changes a
+  rule or an absence, then asks again.

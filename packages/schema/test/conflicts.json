@@ -1,0 +1,95 @@
+[
+  {
+    "name": "a day off on a day they must be present",
+    "rules": [
+      { "employee_id": "E4", "type": "day_off", "days": ["monday"] },
+      { "employee_id": "E4", "type": "must_be_present", "moment": "all_day", "days": ["monday"] }
+    ],
+    "conflicts": ["presence"]
+  },
+  {
+    "name": "present in the morning, from 11:30: the shift ends in the afternoon",
+    "rules": [
+      { "employee_id": "E4", "type": "not_before", "time": "11:30", "days": ["monday"] },
+      { "employee_id": "E4", "type": "must_be_present", "moment": "morning", "days": ["monday"] }
+    ],
+    "conflicts": []
+  },
+  {
+    "name": "present in the morning, gone by 10:00: shorter than a shift",
+    "rules": [
+      { "employee_id": "E4", "type": "not_after", "time": "10:00", "days": ["monday"] },
+      { "employee_id": "E4", "type": "must_be_present", "moment": "morning", "days": ["monday"] }
+    ],
+    "conflicts": ["presence"]
+  },
+  {
+    "name": "35 hours at 5.5 hours a day",
+    "rules": [{ "employee_id": "E4", "type": "max_daily_hours", "hours": 5.5, "days": [] }],
+    "conflicts": ["hours"]
+  },
+  {
+    "name": "35 hours at 6 hours a day, Saturday included",
+    "rules": [{ "employee_id": "E4", "type": "max_daily_hours", "hours": 6, "days": [] }],
+    "conflicts": []
+  },
+  {
+    "name": "28 hours in mornings only: at most 26.5",
+    "rules": [{ "employee_id": "E2", "type": "unavailable", "moment": "afternoon", "days": [] }],
+    "conflicts": ["hours"]
+  },
+  {
+    "name": "8 hours over five days",
+    "rules": [
+      {
+        "employee_id": "E8",
+        "type": "must_be_present",
+        "moment": "all_day",
+        "days": ["monday", "tuesday", "wednesday", "thursday", "friday"]
+      }
+    ],
+    "conflicts": ["days"]
+  },
+  {
+    "name": "8 hours over four days",
+    "rules": [
+      {
+        "employee_id": "E8",
+        "type": "must_be_present",
+        "moment": "all_day",
+        "days": ["monday", "tuesday", "wednesday", "thursday"]
+      }
+    ],
+    "conflicts": []
+  },
+  {
+    "name": "no pharmacist on Thursday afternoon",
+    "rules": [
+      { "employee_id": "E1", "type": "not_after", "time": "14:00", "days": ["thursday"] },
+      { "employee_id": "E2", "type": "unavailable", "moment": "afternoon", "days": ["thursday"] },
+      { "employee_id": "E3", "type": "day_off", "days": ["thursday"] }
+    ],
+    "conflicts": ["staff"]
+  },
+  {
+    "name": "no pharmacist during the Tuesday meeting only",
+    "rules": [
+      { "employee_id": "E1", "type": "not_after", "time": "12:30", "days": ["tuesday"] },
+      { "employee_id": "E2", "type": "not_before", "time": "13:30", "days": ["tuesday"] },
+      { "employee_id": "E3", "type": "day_off", "days": ["tuesday"] }
+    ],
+    "conflicts": []
+  },
+  {
+    "name": "two people left at closing time, where three are needed",
+    "rules": [
+      { "employee_id": "E3", "type": "not_after", "time": "19:00", "days": ["friday"] },
+      { "employee_id": "E4", "type": "not_after", "time": "19:00", "days": ["friday"] },
+      { "employee_id": "E5", "type": "not_after", "time": "19:00", "days": ["friday"] },
+      { "employee_id": "E6", "type": "not_after", "time": "19:00", "days": ["friday"] },
+      { "employee_id": "E7", "type": "not_after", "time": "19:00", "days": ["friday"] },
+      { "employee_id": "E8", "type": "not_after", "time": "19:00", "days": ["friday"] }
+    ],
+    "conflicts": ["staff"]
+  }
+]

@@ -1,4 +1,4 @@
-import { type Day, daySchema, type RuleInput } from "@pillbox/schema";
+import { type Conflict, type Day, daySchema, type RuleInput } from "@pillbox/schema";
 import { DAY_LABELS, MOMENT_LABELS } from "./labels";
 import { formatHours, formatTime } from "./shifts";
 
@@ -34,4 +34,29 @@ export function describeRule(rule: RuleInput): string {
   const everyDay = rule.days.length === 0 || rule.days.length === daySchema.options.length;
   const when = everyDay ? "tous les jours" : listDays(rule.days);
   return `${what(rule)}, ${when}${rule.week ? `, semaine ${rule.week}` : ""}`;
+}
+
+/** What contradictory rules make impossible, as a sentence. */
+export function describeConflict(
+  conflict: Conflict,
+  nameOf: (id: string) => string | undefined,
+): string {
+  const [week, ...others] = conflict.weeks;
+  const when = others.length > 0 ? "" : `, semaine ${week}`;
+  const span = others.length > 0 ? "par semaine" : `en semaine ${week}`;
+  switch (conflict.type) {
+    case "presence":
+      return `${nameOf(conflict.employee_id)} doit être là ${listDays(conflict.days)}${when}, mais ses autres règles l'empêchent de travailler à ce moment-là.`;
+    case "hours":
+      return `Les règles de ${nameOf(conflict.employee_id)} laissent au plus ${formatHours(conflict.most)} ${span}, pour un contrat de ${formatHours(conflict.contract)}.`;
+    case "days":
+      return `Les jours où ${nameOf(conflict.employee_id)} doit être là font au moins ${formatHours(conflict.least)} ${span}, pour un contrat de ${formatHours(conflict.contract)}.`;
+    case "staff": {
+      const { who, day, start, end, available, needed } = conflict;
+      const slot = `${listDays([day])} de ${formatTime(start)} à ${formatTime(end)}${when}`;
+      if (who === "pharmacist") return `Les règles ne laissent aucun·e pharmacien·ne ${slot}.`;
+      const people = `${available} personne${available > 1 ? "s" : ""}`;
+      return `Les règles laissent ${people} ${slot}, et il en faut ${needed}.`;
+    }
+  }
 }

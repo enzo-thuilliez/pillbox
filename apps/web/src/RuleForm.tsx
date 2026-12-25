@@ -8,7 +8,7 @@ import {
   ruleInputSchema,
   weekSchema,
 } from "@pillbox/schema";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FormDialog } from "./FormDialog";
 import { DAY_LABELS, MOMENT_LABELS, PRIORITY_LABELS, RULE_LABELS } from "./labels";
 import { formatTime, TIMES } from "./shifts";
@@ -16,14 +16,17 @@ import { formatTime, TIMES } from "./shifts";
 interface Props {
   employee: Employee;
   rule?: Rule;
+  /** What saving this rule would make impossible. */
+  findIssues: (rule: RuleInput) => string[];
   onSave: (rule: RuleInput) => Promise<void>;
   onClose: () => void;
 }
 
 const TYPES = Object.keys(RULE_LABELS) as Rule["type"][];
 
-export function RuleForm({ employee, rule, onSave, onClose }: Props) {
+export function RuleForm({ employee, rule, findIssues, onSave, onClose }: Props) {
   const [type, setType] = useState<Rule["type"]>(rule?.type ?? "unavailable");
+  const warned = useRef<string>(undefined);
 
   async function submit(fields: FormData) {
     // Only the fields of the chosen type are on screen, so only they are read.
@@ -39,6 +42,13 @@ export function RuleForm({ employee, rule, onSave, onClose }: Props) {
       active: rule?.active ?? true,
     });
     if (!input.success) return "Indiquez un nombre d'heures entre 0,5 et 12, par demi-heure.";
+    // Warns once: saving the same rule again means it is wanted.
+    const content = JSON.stringify(input.data);
+    const issues = warned.current === content ? [] : findIssues(input.data);
+    if (issues.length > 0) {
+      warned.current = content;
+      return `Avec cette règle, une semaine ordinaire n'aura aucun planning possible. ${issues.join(" ")} Enregistrez à nouveau pour garder cette règle quand même.`;
+    }
     await onSave(input.data);
   }
 

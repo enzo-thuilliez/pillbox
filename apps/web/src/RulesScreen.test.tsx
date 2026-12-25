@@ -1,8 +1,8 @@
-import type { Employee, Rule } from "@pillbox/schema";
+import type { Conflict, Employee, Rule } from "@pillbox/schema";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RulesScreen } from "./RulesScreen";
-import { describeRule } from "./rules";
+import { describeConflict, describeRule } from "./rules";
 
 const person = (id: string, name: string, active = true): Employee => ({
   id,
@@ -21,6 +21,15 @@ const late: Extract<Rule, { type: "not_after" }> = {
   priority: "high",
   days: ["tuesday", "monday"],
   week: "A",
+  active: true,
+};
+const present: Omit<Extract<Rule, { type: "must_be_present" }>, "id"> = {
+  employee_id: "E1",
+  type: "must_be_present",
+  moment: "all_day",
+  priority: "mandatory",
+  days: ["monday"],
+  week: null,
   active: true,
 };
 let rules: Rule[];
@@ -127,4 +136,45 @@ test("switches a rule off, edits it without switching it back on, deletes it", a
   click(`Supprimer : ${edited}`);
   await vi.waitFor(() => expect(screen.queryByText(edited)).toBeNull());
   expect(sent.at(-1)).toMatchObject({ method: "DELETE", url: "/api/rules/R1" });
+});
+
+test("warns about a contradictory rule, saves it if asked again, then keeps the warning", async () => {
+  rules = [{ ...present, id: "R1" }];
+  render(<RulesScreen />);
+  await screen.findByText("Doit travailler dans la journée, lundi");
+  expect(screen.queryByRole("region", { name: "Règles contradictoires" })).toBeNull();
+
+  click("Ajouter une règle pour Sam");
+  fireEvent.change(screen.getByLabelText("Règle"), { target: { value: "day_off" } });
+  fireEvent.click(screen.getByLabelText("Lundi"));
+  click("Enregistrer");
+  const issue = "Sam doit être là lundi, mais ses autres règles l'empêchent de travailler";
+  expect((await screen.findByRole("alert")).textContent).toContain(issue);
+  expect(sent).toEqual([]);
+
+  click("Enregistrer");
+  const panel = await screen.findByRole("region", { name: "Règles contradictoires" });
+  expect(panel.textContent).toContain(issue);
+  expect(sent).toHaveLength(1);
+
+  click("Désactiver : Ne travaille pas, lundi");
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Règles contradictoires" })).toBeNull(),
+  );
+});
+
+test("conflicts read as plain French", () => {
+  const read = (conflict: Conflict) => describeConflict(conflict, () => "Sam");
+  const both = { employee_id: "E1", contract: 35, weeks: ["A", "B"] } as const;
+  expect(read({ ...both, weeks: ["A"], type: "hours", most: 27.5 })).toBe(
+    "Les règles de Sam laissent au plus 27,5 h en semaine A, pour un contrat de 35 h.",
+  );
+  const slot = { type: "staff", day: "thursday", start: "13:00", end: "19:30" } as const;
+  const weeks: Conflict["weeks"] = ["A", "B"];
+  expect(read({ ...slot, weeks, who: "pharmacist", available: 0, needed: 1 })).toBe(
+    "Les règles ne laissent aucun·e pharmacien·ne jeudi de 13h à 19h30.",
+  );
+  expect(read({ ...slot, weeks, who: "staff", available: 1, needed: 2 })).toBe(
+    "Les règles laissent 1 personne jeudi de 13h à 19h30, et il en faut 2.",
+  );
 });

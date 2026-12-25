@@ -7,7 +7,7 @@ type Column = string | number;
 type Row = Record<string, unknown> & { id: number };
 
 interface Resource<Schema extends z.ZodType> {
-  table: "employees" | "rules" | "absences";
+  table: "employees" | "rules" | "absences" | "peaks";
   /** Letter in front of the numeric key, e.g. `E` for `E3`. */
   prefix: string;
   input: Schema;

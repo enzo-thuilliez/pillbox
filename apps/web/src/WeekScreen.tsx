@@ -1,10 +1,10 @@
 import {
   type Absence,
-  type AbsenceInput,
   type Employee,
   type Explanation,
   type Objective,
   objectiveSchema,
+  type Peak,
   type Rule,
   type WeekPlan,
   weekSchema,
@@ -14,12 +14,15 @@ import { AbsenceForm } from "./AbsenceForm";
 import {
   ApiError,
   addAbsence,
+  addPeak,
   applyOption,
   askOption,
   deleteAbsence,
+  deletePeak,
   explainWeek,
   getAbsences,
   getEmployees,
+  getPeaks,
   getRules,
   getWeek,
   putCycle,
@@ -27,15 +30,16 @@ import {
 } from "./api";
 import { Copilot } from "./Copilot";
 import { addDays, currentMonday, formatLongDate } from "./dates";
-import { describeAbsence } from "./events";
+import { describeAbsence, describePeak } from "./events";
 import { NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
+import { PeakForm } from "./PeakForm";
 import { ScheduleTable } from "./ScheduleTable";
 
 /** One dated week: who is away, what the solver proposes, what is applied. */
 export function WeekScreen() {
   const [monday, setMonday] = useState(() => currentMonday());
-  /** Goes up with each absence the copilot saves: the week reloads and proposes schedules. */
+  /** Goes up with each request the copilot saves: the week reloads and proposes schedules. */
   const [requests, setRequests] = useState(0);
 
   function browse(days: number) {
@@ -46,7 +50,7 @@ export function WeekScreen() {
   return (
     <>
       <Copilot
-        onAbsence={(week) => {
+        onSaved={(week) => {
           setMonday(week);
           setRequests((count) => count + 1);
         }}
@@ -69,6 +73,7 @@ export function WeekScreen() {
 interface Data {
   employees: Employee[];
   absences: Absence[];
+  peaks: Peak[];
   plan: WeekPlan;
 }
 
@@ -79,14 +84,14 @@ interface Blockers {
 
 const errorMessage = (error: unknown) =>
   error instanceof ApiError && error.code === "option_outdated"
-    ? "Les absences ont changé depuis cette proposition. Relancez le calcul."
+    ? "Les absences ou les renforts ont changé depuis cette proposition. Relancez le calcul."
     : "L'opération a échoué. Réessayez.";
 
 function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: boolean }) {
   const [data, setData] = useState<Data>();
   const [cycleMissing, setCycleMissing] = useState(false);
   const [error, setError] = useState<string>();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"absence" | "peak">();
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
   const [selected, setSelected] = useState<Objective>();
@@ -94,13 +99,14 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
 
   const load = useCallback(async () => {
     try {
-      const [employees, absences, plan] = await Promise.all([
+      const [employees, absences, peaks, plan] = await Promise.all([
         getEmployees(),
         getAbsences(),
+        getPeaks(),
         getWeek(monday),
       ]);
       setCycleMissing(false);
-      setData({ employees: employees.filter(({ active }) => active), absences, plan });
+      setData({ employees: employees.filter(({ active }) => active), absences, peaks, plan });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "cycle_not_set") setCycleMissing(true);
       else setError("Impossible de charger la semaine. Rechargez la page pour réessayer.");
@@ -130,6 +136,14 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     } finally {
       setBusy(false);
     }
+  }
+
+  /** For the forms, which show their own errors. */
+  async function add(saving: Promise<unknown>) {
+    await saving;
+    setAdding(undefined);
+    clearOptions();
+    await load();
   }
 
   async function propose() {
@@ -203,6 +217,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     ({ employee_id, start_date, end_date }) =>
       nameOf(employee_id) && start_date <= addDays(monday, 5) && end_date >= monday,
   );
+  const peaks = data.peaks.filter(({ date }) => date >= monday && date <= addDays(monday, 5));
   const choice = selected && options[selected];
   const proposed = typeof choice === "object" ? choice.schedule : null;
 
@@ -233,13 +248,40 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
             ))}
           </ul>
         )}
+        {peaks.length > 0 && (
+          <>
+            <h2>Renforts</h2>
+            <ul>
+              {peaks.map((peak) => (
+                <li key={peak.id}>
+                  {describePeak(peak)}
+                  <button
+                    type="button"
+                    aria-label={`Supprimer le renfort ${describePeak(peak)}`}
+                    disabled={busy}
+                    onClick={() => change(() => deletePeak(peak.id))}
+                  >
+                    Supprimer
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <div className="row">
           <button
             type="button"
             disabled={busy || employees.length === 0}
-            onClick={() => setAdding(true)}
+            onClick={() => setAdding("absence")}
           >
             Ajouter une absence
+          </button>
+          <button
+            type="button"
+            disabled={busy || employees.length === 0}
+            onClick={() => setAdding("peak")}
+          >
+            Ajouter un renfort
           </button>
           <button
             type="button"
@@ -294,17 +336,19 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
           absentDays={plan.absent_days}
         />
       )}
-      {adding && (
+      {adding === "absence" && (
         <AbsenceForm
           employees={employees}
           date={monday}
-          onSave={async (absence: AbsenceInput) => {
-            await addAbsence(absence);
-            setAdding(false);
-            clearOptions();
-            await load();
-          }}
-          onClose={() => setAdding(false)}
+          onSave={(absence) => add(addAbsence(absence))}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
+      {adding === "peak" && (
+        <PeakForm
+          date={monday}
+          onSave={(peak) => add(addPeak(peak))}
+          onClose={() => setAdding(undefined)}
         />
       )}
     </>

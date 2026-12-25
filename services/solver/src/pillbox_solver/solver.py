@@ -158,6 +158,9 @@ class WeekModel:
         for day in Day:
             for slot in open_slots(day):
                 on_site = self._headcount(self.employees, day, slot)
+                for peak in self.request.peaks:
+                    if peak.day is day and to_minutes(peak.start) <= slot < to_minutes(peak.end):
+                        self._require_staff(StaffNeeded.STAFF, day, slot, on_site, peak.staff)
                 if day is not Day.SATURDAY and slot >= CLOSING_FROM:
                     self._require_staff(StaffNeeded.STAFF, day, slot, on_site, 3)
                 # During the team meeting everyone is on site but not at the counter.

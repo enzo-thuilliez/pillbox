@@ -1,4 +1,9 @@
-import { absenceInputSchema, employeeInputSchema, ruleInputSchema } from "@pillbox/schema";
+import {
+  absenceInputSchema,
+  employeeInputSchema,
+  peakInputSchema,
+  ruleInputSchema,
+} from "@pillbox/schema";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { requireAccess } from "./auth";
@@ -42,6 +47,14 @@ const absences = resourceRoutes({
     absenceInputSchema.parse({ ...row, employee_id: `E${row.employee_id}` }),
 });
 
+const peaks = resourceRoutes({
+  table: "peaks",
+  prefix: "P",
+  input: peakInputSchema,
+  toRow: (peak) => peak,
+  fromRow: ({ id, ...row }) => peakInputSchema.parse(row),
+});
+
 const app = new Hono<AppEnv>()
   .basePath("/api")
   .get("/health", (c) => c.json({ status: "ok" }))
@@ -49,6 +62,7 @@ const app = new Hono<AppEnv>()
   .route("/employees", employees)
   .route("/rules", rules)
   .route("/absences", absences)
+  .route("/peaks", peaks)
   .route("/schedule", schedule)
   .route("/copilot", copilot)
   .route("/cycle", cycle)

@@ -1,19 +1,7 @@
 import { z } from "zod";
 import { absenceInputSchema } from "./absence";
-import { employeeIdSchema, halfHourSchema } from "./common";
-
-/** A date on which more staff than usual is needed. */
-export const peakSchema = z
-  .strictObject({
-    date: z.iso.date(),
-    start: halfHourSchema,
-    end: halfHourSchema,
-    staff: z.int().min(1).max(20).describe("How many people must be present at the same time"),
-  })
-  .refine((peak) => peak.start < peak.end, {
-    path: ["end"],
-    message: "a peak must end after it starts",
-  });
+import { employeeIdSchema } from "./common";
+import { peakInputSchema } from "./peak";
 
 /** Two employees trade a day: each one works the other's shifts. */
 export const swapSchema = z
@@ -29,7 +17,7 @@ export const swapSchema = z
   });
 
 const absence = z.strictObject({ type: z.literal("absence"), data: absenceInputSchema });
-const peak = z.strictObject({ type: z.literal("peak"), data: peakSchema });
+const peak = z.strictObject({ type: z.literal("peak"), data: peakInputSchema });
 const swap = z.strictObject({ type: z.literal("swap"), data: swapSchema });
 
 /** What a request to the copilot becomes (ADR-003). Every field of `data` is required. */
@@ -44,7 +32,7 @@ const events = {
     description: "An employee is away for one or more whole days.",
   },
   peak: {
-    schema: peakSchema,
+    schema: peakInputSchema,
     description: "More staff than usual is needed during a time slot.",
   },
   swap: {

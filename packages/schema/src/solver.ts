@@ -35,6 +35,17 @@ export const solveRequestSchema = z.strictObject({
   reference: weekScheduleSchema,
   /** The schedule to stay close to, when it is no longer the reference. */
   current: weekScheduleSchema.nullable(),
+  /** One-off needs for more staff: always met. */
+  peaks: z
+    .array(
+      z.strictObject({
+        day: daySchema,
+        start: halfHourSchema,
+        end: halfHourSchema,
+        staff: z.int().min(1).max(20),
+      }),
+    )
+    .max(100),
   team_preferences: z.strictObject({
     three_at_opening: z.boolean(),
     peaks: z.boolean(),

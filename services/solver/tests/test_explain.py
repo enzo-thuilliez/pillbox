@@ -65,3 +65,11 @@ def test_post_explain() -> None:
     response = TestClient(app).post("/explain", json=request.model_dump(mode="json"))
     assert response.status_code == 200
     assert [rule["rule_id"] for rule in response.json()["rules"]] == ["R99"]
+
+
+def test_a_peak_larger_than_the_team_is_named() -> None:
+    size = len(GOLDEN.employees)
+    peak = {"day": "monday", "start": "10:00", "end": "12:00", "staff": size + 1}
+    answer = explain(changed(peaks=[peak], rules=[]))
+    [period] = answer.staff
+    assert (period.who, period.start, period.end) == (StaffNeeded.STAFF, "10:00", "12:00")

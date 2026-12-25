@@ -76,6 +76,13 @@ class Employee(_Model):
     id: EmployeeId
     role: Role
     contract_hours: float = Field(ge=0, le=60, multiple_of=0.5)
+    extra_hours: float = Field(
+        default=0,
+        ge=-60,
+        le=60,
+        multiple_of=0.5,
+        description="Accepted by the user for this week; negative for fewer hours.",
+    )
     absent_days: frozenset[Day] = frozenset()
     absent_hours: list[AbsentHours] = Field(default=[], max_length=100)
 

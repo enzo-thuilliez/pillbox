@@ -69,6 +69,9 @@ export const backup = new Hono<AppEnv>()
       monday: string;
       schedule: string;
     }>();
+    const extra = await DB.prepare(
+      "SELECT monday, employee_id, hours FROM extra_hours ORDER BY monday, employee_id",
+    ).all<{ monday: string; employee_id: number; hours: number }>();
     return c.json({
       version: 1,
       exported_at: new Date().toISOString(),
@@ -79,6 +82,7 @@ export const backup = new Hono<AppEnv>()
       swaps: await readTable(DB, swaps),
       schedule: await readReference(DB),
       cycle: await DB.prepare("SELECT week_a_monday FROM cycle").first(),
+      extra_hours: extra.results.map((row) => ({ ...row, employee_id: `E${row.employee_id}` })),
       week_versions: versions.results.map(({ monday, schedule }) => ({
         monday,
         schedule: JSON.parse(schedule),
@@ -96,7 +100,7 @@ export const backup = new Hono<AppEnv>()
       schedule: JSON.stringify(schedule),
     }));
     await DB.batch([
-      // The rules, absences, swaps and shifts of an employee go with them.
+      // The rules, absences, swaps, shifts and extra hours of an employee go with them.
       ...["employees", "peaks", "cycle", "week_options", "week_versions"].map((table) =>
         DB.prepare(`DELETE FROM ${table}`),
       ),
@@ -106,6 +110,11 @@ export const backup = new Hono<AppEnv>()
       ...insertTable(DB, peaks, file.peaks),
       ...insertTable(DB, swaps, file.swaps),
       ...insert(DB, "shifts", shiftRows(file.schedule)),
+      ...insert(
+        DB,
+        "extra_hours",
+        file.extra_hours.map((row) => ({ ...row, employee_id: keyOf(row.employee_id) })),
+      ),
       ...insert(DB, "cycle", file.cycle ? [{ id: 1, ...file.cycle }] : []),
       ...Array.from({ length: Math.ceil(versions.length / WEEKS_PER_INSERT) }, (_, index) =>
         versions.slice(index * WEEKS_PER_INSERT, (index + 1) * WEEKS_PER_INSERT),

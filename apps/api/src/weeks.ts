@@ -1,15 +1,19 @@
 import {
   type AbsentHours,
+  acceptHoursSchema,
   cutShifts,
   cycleSchema,
   type Day,
   daySchema,
   type Employee,
+  employeeIdSchema,
   explainResponseSchema,
+  MAX_WEEK_HOURS,
   mondaySchema,
   type Option,
   objectiveSchema,
   type Role,
+  type Shift,
   type SolveRequest,
   solveRequestSchema,
   solveResponseSchema,
@@ -20,6 +24,7 @@ import {
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv, Env } from "./env";
+import { keyOf } from "./resource";
 import { readReference } from "./schedule";
 import { validate } from "./validate";
 
@@ -59,7 +64,7 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
   const week = weekOf(monday, cycle.week_a_monday);
   const dates = daySchema.options.map((day, offset) => [day, dateOf(monday, offset)] as const);
 
-  const [reference, version, staff, absences, peaks, swaps] = await Promise.all([
+  const [reference, version, staff, absences, peaks, swaps, extra] = await Promise.all([
     readReference(db),
     db
       .prepare("SELECT schedule FROM week_versions WHERE monday = ? ORDER BY id DESC LIMIT 1")
@@ -92,6 +97,10 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
         other_employee_id: number;
         other_date: string;
       }>(),
+    db
+      .prepare("SELECT employee_id, hours FROM extra_hours WHERE monday = ?")
+      .bind(monday)
+      .all<{ employee_id: number; hours: number }>(),
   ]);
 
   const absentDays: Record<string, Day[]> = {};
@@ -133,6 +142,9 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
       schedule,
       absent_days: absentDays,
       absent_hours: absentHours,
+      extra_hours: Object.fromEntries(
+        extra.results.map(({ employee_id, hours }) => [`E${employee_id}`, hours]),
+      ),
       applied: version !== null,
     },
     reference: reference[week],
@@ -181,6 +193,7 @@ async function solveRequest(
       ...employee,
       absent_days: plan.absent_days[employee.id] ?? [],
       absent_hours: plan.absent_hours[employee.id] ?? [],
+      extra_hours: plan.extra_hours[employee.id] ?? 0,
     })),
     rules: rules
       .map((rule) => ({
@@ -282,6 +295,24 @@ function withPackers(schedule: WeekSchedule, { plan, employees }: WeekState): We
   };
 }
 
+const lengthOf = ({ start, end }: Shift) =>
+  (Date.parse(`1970-01-01T${end}Z`) - Date.parse(`1970-01-01T${start}Z`)) / (60 * 60 * 1000);
+
+/** Hours to work this week: the solver counts them the same way (`slots_to_work`). */
+function hoursDue(id: string, { plan, reference, employees }: WeekState): number {
+  const contract = employees.find((employee) => employee.id === id)?.contract_hours ?? 0;
+  const away = daySchema.options.flatMap((day) => {
+    const shifts = reference[id]?.[day] ?? [];
+    if (plan.absent_days[id]?.includes(day)) return shifts.map(lengthOf);
+    const left = (plan.absent_hours[id] ?? [])
+      .filter((hours) => hours.day === day)
+      .reduce(cutShifts, shifts);
+    return [...shifts.map(lengthOf), ...left.map((shift) => -lengthOf(shift))];
+  });
+  const planned = contract - away.reduce((total, hours) => total + hours, 0);
+  return Math.max(0, planned) + (plan.extra_hours[id] ?? 0);
+}
+
 const noCycle = (c: Context) => c.json({ error: "cycle_not_set" }, 409);
 const noSolver = (c: Context) => c.json({ error: "solver_unavailable" }, 503);
 
@@ -330,6 +361,47 @@ export const weeks = new Hono<AppEnv>()
       .run();
     return c.json(option);
   })
+
+  // Extra hours: a decision of the user, for this week only. The options no longer hold.
+  .post("/:monday/extra-hours", weekParam, validate("json", acceptHoursSchema), async (c) => {
+    const { monday } = c.req.valid("param");
+    const { DB } = c.env;
+    const state = await readWeek(DB, monday);
+    if (!state) return noCycle(c);
+    const accepted = c.req.valid("json");
+    const over = accepted.some(
+      ({ employee_id, extra_hours }) =>
+        extra_hours > 0 && hoursDue(employee_id, state) + extra_hours > MAX_WEEK_HOURS,
+    );
+    if (over) return c.json({ error: "weekly_limit" }, 409);
+    await DB.batch([
+      ...accepted.map(({ employee_id, extra_hours }) =>
+        DB.prepare(
+          `INSERT INTO extra_hours (monday, employee_id, hours) VALUES (?, ?, ?)
+           ON CONFLICT (monday, employee_id) DO UPDATE SET hours = hours + excluded.hours`,
+        ).bind(monday, keyOf(employee_id), extra_hours),
+      ),
+      DB.prepare("DELETE FROM extra_hours WHERE hours = 0"),
+      DB.prepare("DELETE FROM week_options WHERE monday = ?").bind(monday),
+    ]);
+    return c.json((await readWeek(DB, monday))?.plan);
+  })
+  .delete(
+    "/:monday/extra-hours/:employee",
+    validate("param", z.object({ monday: mondaySchema, employee: employeeIdSchema })),
+    async (c) => {
+      const { monday, employee } = c.req.valid("param");
+      const { DB } = c.env;
+      await DB.batch([
+        DB.prepare("DELETE FROM extra_hours WHERE monday = ? AND employee_id = ?").bind(
+          monday,
+          keyOf(employee),
+        ),
+        DB.prepare("DELETE FROM week_options WHERE monday = ?").bind(monday),
+      ]);
+      return c.body(null, 204);
+    },
+  )
 
   // Why there is no option: what would have to give. It changes nothing.
   .post("/:monday/explain", weekParam, async (c) => {

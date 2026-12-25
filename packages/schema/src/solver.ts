@@ -14,6 +14,8 @@ export const weekScheduleSchema = z.record(
   z.partialRecord(daySchema, z.array(shiftSchema)),
 );
 
+export const extraHoursSchema = z.number().min(-60).max(60).multipleOf(0.5);
+
 /** Part of a day away. */
 export const absentHoursSchema = z.strictObject({
   day: daySchema,
@@ -27,6 +29,8 @@ const solverEmployeeSchema = z.strictObject({
   id: employeeIdSchema,
   role: roleSchema.exclude(["packer"]),
   contract_hours: z.number().min(0).max(60).multipleOf(0.5),
+  /** Accepted by the user for this week, on top of the contract; negative for fewer. */
+  extra_hours: extraHoursSchema,
   absent_days: z.array(daySchema),
   absent_hours: z.array(absentHoursSchema).max(100),
 });

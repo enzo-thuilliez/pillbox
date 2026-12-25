@@ -39,6 +39,9 @@ beforeEach(async () => {
     env.DB.prepare(
       "INSERT INTO peaks (date, start, end, staff) VALUES ('2026-03-09', '16:00', '19:00', 5)",
     ),
+    env.DB.prepare(
+      "INSERT INTO extra_hours (monday, employee_id, hours) VALUES ('2026-03-09', 2, 3.5)",
+    ),
     env.DB.prepare("INSERT INTO cycle (id, week_a_monday) VALUES (1, '2026-03-02')"),
     env.DB.prepare("INSERT INTO week_versions (monday, schedule) VALUES ('2026-03-09', '{}')"),
     env.DB.prepare("INSERT INTO week_versions (monday, schedule) VALUES ('2026-03-09', ?)").bind(

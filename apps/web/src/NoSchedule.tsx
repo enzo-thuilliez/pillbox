@@ -6,7 +6,13 @@ interface Props {
   explanation: Explanation;
   rules: Rule[];
   nameOf: (id: string) => string | undefined;
+  busy: boolean;
+  onAcceptHours: () => void;
 }
+
+/** "4 h de plus" */
+export const formatExtra = (hours: number) =>
+  `${formatHours(Math.abs(hours))} de ${hours > 0 ? "plus" : "moins"}`;
 
 function reasons({ explanation, rules, nameOf }: Props): string[] {
   return [
@@ -16,10 +22,10 @@ function reasons({ explanation, rules, nameOf }: Props): string[] {
       const sentence = describeRule(rule);
       return `Lever une règle de ${nameOf(rule.employee_id)} pour ${listDays(days)} : « ${sentence} »`;
     }),
-    ...explanation.hours.map(({ employee_id, extra_hours }) => {
-      const change = extra_hours > 0 ? "de plus" : "de moins";
-      return `Faire travailler ${nameOf(employee_id)} ${formatHours(Math.abs(extra_hours))} ${change} que prévu`;
-    }),
+    ...explanation.hours.map(
+      ({ employee_id, extra_hours }) =>
+        `Faire travailler ${nameOf(employee_id)} ${formatExtra(extra_hours)} que prévu`,
+    ),
     ...explanation.staff.map(({ who, day, start, end, missing }) => {
       const people =
         who === "pharmacist"
@@ -32,7 +38,7 @@ function reasons({ explanation, rules, nameOf }: Props): string[] {
 
 /** Why the week has no schedule, as what would make one possible. */
 export function NoSchedule(props: Props) {
-  const { status } = props.explanation;
+  const { status, hours } = props.explanation;
   const items = reasons(props);
   return (
     <section className="panel" aria-label="Ce qui bloque">
@@ -59,6 +65,11 @@ export function NoSchedule(props: Props) {
               ? "C'est le plus petit changement trouvé, mais d'autres peuvent convenir."
               : "Un changement plus petit existe peut-être."}
           </p>
+          {hours.length > 0 && (
+            <button type="button" disabled={props.busy} onClick={props.onAcceptHours}>
+              Accepter ces heures pour cette semaine
+            </button>
+          )}
         </>
       )}
     </section>

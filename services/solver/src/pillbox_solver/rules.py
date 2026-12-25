@@ -82,14 +82,16 @@ def can_come(employee: Employee, day: Day, moment: Moment = Moment.ALL_DAY) -> b
 
 
 def slots_to_work(employee: Employee, reference: WeekSchedule) -> int:
-    """Contract slots, minus those the reference planned while the employee is away."""
+    """Contract slots, minus those the reference planned while the employee is away, plus the extra
+    hours the user accepted."""
     planned = reference.get(employee.id, {})
     absent = sum(
         is_away(employee, day, slot) and is_covered(planned.get(day, []), slot)
         for day in Day
         for slot in open_slots(day)
     )
-    return max(0, hours_to_slots(employee.contract_hours) - absent)
+    due = max(0, hours_to_slots(employee.contract_hours) - absent)
+    return max(0, due + hours_to_slots(employee.extra_hours))
 
 
 def explain_unmet(

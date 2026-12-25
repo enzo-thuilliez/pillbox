@@ -1,12 +1,20 @@
 """What has to give when a week has no schedule, on the invented team of the golden week."""
 
 from fastapi.testclient import TestClient
-from test_solver import GOLDEN, changed, with_absence, with_rule
+from test_solver import (
+    GOLDEN,
+    assert_hard_constraints,
+    changed,
+    schedule_of,
+    with_absence,
+    with_rule,
+)
 
 from pillbox_solver.app import app
 from pillbox_solver.calendar import Day
 from pillbox_solver.explain import explain
 from pillbox_solver.schemas import Role, StaffNeeded, Status
+from pillbox_solver.solver import solve
 
 PHARMACISTS = [e.id for e in GOLDEN.employees if e.role is Role.PHARMACIST]
 
@@ -58,6 +66,21 @@ def test_contract_hours_that_fit_no_shift_are_named() -> None:
     [hours] = answer.hours
     assert hours.employee_id == "E8"
     assert abs(hours.extra_hours) == 1
+
+    # Once accepted, they unblock the week.
+    next(e for e in employees if e["id"] == "E8")["extra_hours"] = hours.extra_hours
+    accepted = changed(employees=employees, rules=[])
+    assert_hard_constraints(accepted, schedule_of(solve(accepted)))
+
+
+def test_nobody_is_asked_to_work_more_than_the_law_allows() -> None:
+    # One pharmacist alone would need far more than 48 hours to be there all week.
+    employees = [e.model_dump() for e in GOLDEN.employees if e.id not in ("E2", "E3")]
+    rules = [r.model_dump() for r in GOLDEN.rules if r.employee_id not in ("E2", "E3")]
+    reference = {e: week for e, week in GOLDEN.reference.items() if e not in ("E2", "E3")}
+    answer = explain(changed(employees=employees, rules=rules, reference=reference))
+    assert all(35 + hours.extra_hours <= 48 for hours in answer.hours if hours.employee_id == "E1")
+    assert any(period.who is StaffNeeded.PHARMACIST for period in answer.staff)
 
 
 def test_post_explain() -> None:

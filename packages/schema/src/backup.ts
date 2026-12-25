@@ -4,7 +4,7 @@ import { absenceIdSchema, employeeIdSchema, ruleIdSchema } from "./common";
 import { employeeInputSchema } from "./employee";
 import { peakInputSchema } from "./peak";
 import { ruleInputSchema } from "./rule";
-import { weekScheduleSchema } from "./solver";
+import { extraHoursSchema, weekScheduleSchema } from "./solver";
 import { swapInputSchema } from "./swap";
 import { cycleSchema, mondaySchema } from "./week";
 
@@ -22,6 +22,15 @@ export const backupSchema = z.strictObject({
   swaps: z.record(z.string().regex(/^S[0-9]+$/), swapInputSchema),
   schedule: z.strictObject({ A: weekScheduleSchema, B: weekScheduleSchema }),
   cycle: cycleSchema.nullable(),
+  extra_hours: z
+    .array(
+      z.strictObject({
+        monday: mondaySchema,
+        employee_id: employeeIdSchema,
+        hours: extraHoursSchema,
+      }),
+    )
+    .default([]),
   /** Every schedule applied to a dated week, oldest first: the last one of a week is in force. */
   week_versions: z.array(z.strictObject({ monday: mondaySchema, schedule: weekScheduleSchema })),
 });

@@ -173,3 +173,15 @@ ones, supersede them instead.
   Neither the suggestion nor the API goes over 48 hours in a week, the legal limit in France.
 - **Consequences:** Overtime only exists where someone accepted it, and shows on the week. The
   other legal limits, such as 10 hours a day and 44 on average over 12 weeks, are not checked.
+
+## ADR-017: Public holidays are closed unless the user opens them
+
+- **Status:** accepted (2026-12-24)
+- **Context:** The cycle has no dates, so 25 December was planned like any other day.
+- **Decision:** `packages/schema` computes the 11 French public holidays, with no outside service.
+  They are closed by default. Only the exceptions are stored: a holiday opened, or another day
+  closed. On a closed day the solver treats everyone as away and drops the minimum staff, so the
+  hours planned that day come off the week and are not made up.
+- **Consequences:** Nothing to enter for a usual year. The two extra holidays of Alsace-Moselle and
+  a closure of a few hours are not covered; a full day can be closed by hand. On-call duty is not
+  planned.

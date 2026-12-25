@@ -4,6 +4,7 @@ export * from "./common";
 export * from "./copilot";
 export * from "./employee";
 export * from "./event";
+export * from "./holiday";
 export * from "./peak";
 export * from "./rule";
 export * from "./schedule";

@@ -85,6 +85,8 @@ export const askOption = (monday: string, objective: Objective) =>
   request<Option>(`/weeks/${monday}/options/${objective}`, "POST");
 export const explainWeek = (monday: string) =>
   request<Explanation>(`/weeks/${monday}/explain`, "POST");
+export const putDayStatus = (monday: string, day: Day, closed: boolean) =>
+  request<void>(`/weeks/${monday}/days/${day}`, "PUT", { closed });
 export const acceptHours = (monday: string, hours: AcceptHours) =>
   request<WeekPlan>(`/weeks/${monday}/extra-hours`, "POST", hours);
 export const deleteHours = (monday: string, employeeId: string) =>

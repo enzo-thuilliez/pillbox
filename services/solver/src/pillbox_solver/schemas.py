@@ -178,6 +178,10 @@ class SolveRequest(_Model):
         default=None,
         description="Schedule the result stays close to, when it is no longer the reference.",
     )
+    closed_days: frozenset[Day] = Field(
+        default=frozenset(),
+        description="Nobody works, and the hours planned that day come off the contract.",
+    )
     peaks: list[Peak] = Field(default=[], max_length=100)
     trades: list[DayTrade] = Field(default=[], max_length=100)
     team_preferences: TeamPreferences = TeamPreferences()

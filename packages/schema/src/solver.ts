@@ -48,6 +48,8 @@ export const solveRequestSchema = z.strictObject({
   reference: weekScheduleSchema,
   /** The schedule to stay close to, when it is no longer the reference. */
   current: weekScheduleSchema.nullable(),
+  /** The pharmacy is closed: nobody works, and the hours planned that day come off the contract. */
+  closed_days: z.array(daySchema),
   /** One-off needs for more staff: always met. */
   peaks: z
     .array(

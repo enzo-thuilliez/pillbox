@@ -21,6 +21,7 @@ from pillbox_solver.schemas import (
     Role,
     Rule,
     Shift,
+    SolveRequest,
     Unavailable,
     Week,
     WeekSchedule,
@@ -69,6 +70,15 @@ def is_away(employee: Employee, day: Day, slot: int) -> bool:
         away.day is day and to_minutes(away.start) <= slot < to_minutes(away.end)
         for away in employee.absent_hours
     )
+
+
+def with_closures(request: SolveRequest) -> SolveRequest:
+    """On a closed day everyone is away."""
+    employees = [
+        employee.model_copy(update={"absent_days": employee.absent_days | request.closed_days})
+        for employee in request.employees
+    ]
+    return request.model_copy(update={"employees": employees})
 
 
 def can_come(employee: Employee, day: Day, moment: Moment = Moment.ALL_DAY) -> bool:

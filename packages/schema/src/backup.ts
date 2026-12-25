@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { absenceInputSchema } from "./absence";
-import { absenceIdSchema, employeeIdSchema, ruleIdSchema } from "./common";
+import { absenceIdSchema, employeeIdSchema, openDateSchema, ruleIdSchema } from "./common";
 import { employeeInputSchema } from "./employee";
 import { peakInputSchema } from "./peak";
 import { ruleInputSchema } from "./rule";
@@ -31,6 +31,8 @@ export const backupSchema = z.strictObject({
       }),
     )
     .default([]),
+  /** Holidays opened and other days closed. */
+  special_days: z.array(z.strictObject({ date: openDateSchema, closed: z.boolean() })).default([]),
   /** Every schedule applied to a dated week, oldest first: the last one of a week is in force. */
   week_versions: z.array(z.strictObject({ monday: mondaySchema, schedule: weekScheduleSchema })),
 });

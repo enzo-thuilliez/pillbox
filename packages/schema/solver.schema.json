@@ -621,6 +621,20 @@
           }
         ]
       },
+      "closed_days": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday"
+          ]
+        }
+      },
       "peaks": {
         "maxItems": 100,
         "type": "array",
@@ -727,6 +741,7 @@
       "rules",
       "reference",
       "current",
+      "closed_days",
       "peaks",
       "trades",
       "team_preferences"

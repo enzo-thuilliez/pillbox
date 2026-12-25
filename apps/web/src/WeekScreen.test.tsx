@@ -94,6 +94,8 @@ test("from an absence to an applied schedule, and back", async () => {
   await click("Enregistrer");
   await screen.findByText(/^Sam : congés/);
   expect(screen.getByText("Absent·e")).toBeDefined();
+  // The hours planned on the day away no longer count.
+  expect(screen.getByRole("row", { name: /^Sam/ }).lastElementChild?.textContent).toBe("0 h");
 
   await click("Proposer des plannings");
   const card = await screen.findByText("1 journée modifiée pour 1 personne.");

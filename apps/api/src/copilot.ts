@@ -20,7 +20,13 @@ export const copilot = new Hono<AppEnv>().post(
       active: active === 1,
     }));
     try {
-      const reply = await understand(c.env.AI, employees, c.req.valid("json"), new Date());
+      const reply = await understand(
+        c.env.AI,
+        employees,
+        c.req.valid("json"),
+        new Date(),
+        c.env.AI_GATEWAY,
+      );
       return c.json<CopilotReply>(reply);
     } catch (error) {
       console.error("LLM call failed", error instanceof Error ? error.name : "unknown");

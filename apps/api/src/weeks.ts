@@ -36,6 +36,7 @@ interface WeekState {
   plan: WeekPlan;
   reference: WeekSchedule;
   peaks: SolveRequest["peaks"];
+  trades: SolveRequest["trades"];
   employees: (Pick<Employee, "id" | "role"> & { contract_hours: number })[];
 }
 
@@ -56,7 +57,7 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
   const week = weekOf(monday, cycle.week_a_monday);
   const dates = daySchema.options.map((day, offset) => [day, dateOf(monday, offset)] as const);
 
-  const [reference, version, staff, absences, peaks] = await Promise.all([
+  const [reference, version, staff, absences, peaks, swaps] = await Promise.all([
     readReference(db),
     db
       .prepare("SELECT schedule FROM week_versions WHERE monday = ? ORDER BY id DESC LIMIT 1")
@@ -75,6 +76,14 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
       .prepare("SELECT date, start, end, staff FROM peaks WHERE date BETWEEN ? AND ? ORDER BY id")
       .bind(monday, dateOf(monday, daySchema.options.length - 1))
       .all<{ date: string; start: string; end: string; staff: number }>(),
+    db
+      .prepare("SELECT employee_id, date, other_employee_id, other_date FROM swaps ORDER BY id")
+      .all<{
+        employee_id: number;
+        date: string;
+        other_employee_id: number;
+        other_date: string;
+      }>(),
   ]);
 
   const absentDays: Record<string, Day[]> = {};
@@ -87,7 +96,19 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
     }
   }
 
+  const placed = new Set(staff.results.filter(({ role }) => role !== "packer").map(({ id }) => id));
+  const trades = swaps.results
+    .filter((swap) => placed.has(swap.employee_id) && placed.has(swap.other_employee_id))
+    .flatMap(({ employee_id, date, other_employee_id, other_date }) => [
+      { date, off: `E${employee_id}`, on: `E${other_employee_id}` },
+      { date: other_date, off: `E${other_employee_id}`, on: `E${employee_id}` },
+    ])
+    .flatMap(({ date, ...trade }) =>
+      dates.filter(([, other]) => other === date).map(([day]) => ({ day, ...trade })),
+    );
+
   return {
+    trades,
     plan: {
       monday,
       week,
@@ -107,12 +128,25 @@ async function readWeek(db: D1Database, monday: string): Promise<WeekState | nul
   };
 }
 
+/** The schedule once the days are traded: whoever takes a day takes its shifts. */
+function withTrades({ plan, trades }: WeekState): WeekSchedule {
+  const schedule = structuredClone(plan.schedule);
+  for (const { day, off, on } of trades) {
+    const shifts = schedule[off]?.[day];
+    if (!shifts?.length) continue; // already traded
+    schedule[on] = { ...schedule[on], [day]: shifts };
+    schedule[off] = { ...schedule[off], [day]: [] };
+  }
+  return schedule;
+}
+
 /** What the solver needs, and nothing else: no name, no note, no date (ADR-007). */
 async function solveRequest(
   db: D1Database,
-  { plan, reference, employees, peaks }: WeekState,
+  state: WeekState,
   objective: SolveRequest["objective"],
 ): Promise<SolveRequest> {
+  const { plan, reference, employees, peaks, trades } = state;
   const placed = employees.filter(({ role }) => role !== "packer");
   const ids = new Set(placed.map(({ id }) => id));
   const only = (schedule: WeekSchedule) =>
@@ -136,8 +170,9 @@ async function solveRequest(
       }))
       .filter((rule) => ids.has(rule.employee_id)),
     reference: only(reference),
-    current: plan.applied ? only(plan.schedule) : null,
+    current: plan.applied || trades.length > 0 ? only(withTrades(state)) : null,
     peaks,
+    trades,
     team_preferences: {
       three_at_opening: true,
       peaks: true,
@@ -169,10 +204,18 @@ async function callSolver<Answer>(
   }
 }
 
-/** Whether nobody away works, and every peak has its staff. Packers do not count as staff. */
-function stillFits(schedule: WeekSchedule, { plan, employees, peaks }: WeekState): boolean {
+/**
+ * Whether nobody away works, the days of swaps are traded, and every peak has its staff. Packers
+ * do not count as staff.
+ */
+function stillFits(schedule: WeekSchedule, { plan, employees, peaks, trades }: WeekState): boolean {
+  const works = (id: string, day: Day) => Boolean(schedule[id]?.[day]?.length);
   const awayWorks = Object.entries(plan.absent_days).some(([id, days]) =>
-    days.some((day) => schedule[id]?.[day]?.length),
+    days.some((day) => works(id, day)),
+  );
+  const traded = trades.every(
+    ({ day, off, on }) =>
+      !works(off, day) && (works(on, day) || Boolean(plan.absent_days[on]?.includes(day))),
   );
   const placed = employees.filter(({ role }) => role !== "packer");
   // Headcount only changes when a shift starts or ends: checking those times is enough.
@@ -187,7 +230,7 @@ function stillFits(schedule: WeekSchedule, { plan, employees, peaks }: WeekState
       (time) => shifts.filter((shift) => shift.start <= time && time < shift.end).length >= staff,
     );
   });
-  return !awayWorks && staffed;
+  return !awayWorks && traded && staffed;
 }
 
 /** Packers have fixed hours: the solver ignores them, and they stay as planned unless away. */
@@ -278,7 +321,7 @@ export const weeks = new Hono<AppEnv>()
     const state = await readWeek(DB, monday);
     if (!state) return noCycle(c);
 
-    // An absence or a peak added since then makes the option wrong.
+    // An absence, a peak or a swap added since then makes the option wrong.
     if (!option || !stillFits(JSON.parse(option.schedule), state))
       return c.json({ error: "option_outdated" }, 409);
 

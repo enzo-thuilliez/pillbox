@@ -16,6 +16,8 @@ import type {
   RuleInput,
   Schedule,
   Shift,
+  Swap,
+  SwapInput,
   Week,
   WeekPlan,
 } from "@pillbox/schema";
@@ -64,6 +66,10 @@ export const deleteAbsence = (id: string) => request<void>(`/absences/${id}`, "D
 export const getPeaks = () => request<Peak[]>("/peaks");
 export const addPeak = (peak: PeakInput) => request<Peak>("/peaks", "POST", peak);
 export const deletePeak = (id: string) => request<void>(`/peaks/${id}`, "DELETE");
+
+export const getSwaps = () => request<Swap[]>("/swaps");
+export const addSwap = (swap: SwapInput) => request<Swap>("/swaps", "POST", swap);
+export const deleteSwap = (id: string) => request<void>(`/swaps/${id}`, "DELETE");
 
 export const askCopilot = (message: CopilotRequest) =>
   request<CopilotReply>("/copilot", "POST", message);

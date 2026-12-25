@@ -1,8 +1,8 @@
-import type { Absence, Employee, Option, Peak, WeekPlan } from "@pillbox/schema";
+import type { Absence, Employee, Option, Peak, Swap, WeekPlan } from "@pillbox/schema";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import { currentMonday } from "./dates";
+import { addDays, currentMonday } from "./dates";
 
 const monday = currentMonday();
 const morning = [{ start: "08:30", end: "12:30" }];
@@ -28,6 +28,7 @@ const option = (objective: Option["objective"], schedule: Option["schedule"]): O
 let plan: WeekPlan;
 let absences: Absence[];
 let peaks: Peak[];
+let swaps: Swap[];
 /** Answers per "METHOD /path"; a number is an error status with its code. */
 let routes: Record<string, (body: string) => unknown>;
 const calls: string[] = [];
@@ -40,6 +41,7 @@ beforeEach(() => {
   calls.length = 0;
   absences = [];
   peaks = [];
+  swaps = [];
   plan = {
     monday,
     week: "A",
@@ -52,6 +54,11 @@ beforeEach(() => {
     "GET /api/employees": () => [person("E1", "Sam"), person("E2", "Lou")],
     "GET /api/absences": () => absences,
     "GET /api/peaks": () => peaks,
+    "GET /api/swaps": () => swaps,
+    "POST /api/swaps": (body) => {
+      swaps = [{ id: "S1", ...JSON.parse(body) }];
+      return swaps[0];
+    },
     "POST /api/peaks": (body) => {
       peaks = [{ id: "P1", ...JSON.parse(body) }];
       return peaks[0];
@@ -166,6 +173,25 @@ test("a peak is added to the week, then deleted", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /^Supprimer le renfort/ }));
   await waitFor(() => expect(screen.queryByText("Renforts")).toBeNull());
+});
+
+test("a swap needs two people and two days", async () => {
+  render(<App />);
+  await click("Ajouter un échange");
+  const dialog = within(screen.getByRole("dialog"));
+  const save = () => fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  const other = dialog.getByRole("combobox", { name: "Avec qui ?" });
+  fireEvent.change(other, { target: { value: "E1" } });
+  save();
+  await dialog.findByText("Choisissez deux personnes différentes.");
+
+  fireEvent.change(other, { target: { value: "E2" } });
+  save();
+  await screen.findByText(/^Sam cède le .*, Lou cède le/);
+  const [date, other_date] = [monday, addDays(monday, 1)];
+  expect(swaps).toEqual([
+    { id: "S1", employee_id: "E1", date, other_employee_id: "E2", other_date },
+  ]);
 });
 
 test("a week without any schedule says what blocks it", async () => {

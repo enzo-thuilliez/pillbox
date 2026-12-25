@@ -1,24 +1,11 @@
 import { z } from "zod";
 import { absenceInputSchema } from "./absence";
-import { employeeIdSchema } from "./common";
 import { peakInputSchema } from "./peak";
-
-/** Two employees trade a day: each one works the other's shifts. */
-export const swapSchema = z
-  .strictObject({
-    employee_id: employeeIdSchema,
-    date: z.iso.date().describe("The day employee_id gives away"),
-    other_employee_id: employeeIdSchema,
-    other_date: z.iso.date().describe("The day other_employee_id gives in return"),
-  })
-  .refine((swap) => swap.employee_id !== swap.other_employee_id, {
-    path: ["other_employee_id"],
-    message: "a swap needs two different employees",
-  });
+import { swapInputSchema } from "./swap";
 
 const absence = z.strictObject({ type: z.literal("absence"), data: absenceInputSchema });
 const peak = z.strictObject({ type: z.literal("peak"), data: peakInputSchema });
-const swap = z.strictObject({ type: z.literal("swap"), data: swapSchema });
+const swap = z.strictObject({ type: z.literal("swap"), data: swapInputSchema });
 
 /** What a request to the copilot becomes (ADR-003). Every field of `data` is required. */
 export const eventSchema = z.discriminatedUnion("type", [absence, peak, swap]);
@@ -36,7 +23,7 @@ const events = {
     description: "More staff than usual is needed during a time slot.",
   },
   swap: {
-    schema: swapSchema,
+    schema: swapInputSchema,
     description: "Two employees trade a working day.",
   },
 } satisfies Record<EventType, { schema: z.ZodObject; description: string }>;

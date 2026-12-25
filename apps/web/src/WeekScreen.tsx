@@ -6,6 +6,7 @@ import {
   objectiveSchema,
   type Peak,
   type Rule,
+  type Swap,
   type WeekPlan,
   weekSchema,
 } from "@pillbox/schema";
@@ -15,26 +16,30 @@ import {
   ApiError,
   addAbsence,
   addPeak,
+  addSwap,
   applyOption,
   askOption,
   deleteAbsence,
   deletePeak,
+  deleteSwap,
   explainWeek,
   getAbsences,
   getEmployees,
   getPeaks,
   getRules,
+  getSwaps,
   getWeek,
   putCycle,
   undoWeek,
 } from "./api";
 import { Copilot } from "./Copilot";
 import { addDays, currentMonday, formatLongDate } from "./dates";
-import { describeAbsence, describePeak } from "./events";
+import { describeAbsence, describePeak, describeSwap } from "./events";
 import { NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { PeakForm } from "./PeakForm";
 import { ScheduleTable } from "./ScheduleTable";
+import { SwapForm } from "./SwapForm";
 
 /** One dated week: who is away, what the solver proposes, what is applied. */
 export function WeekScreen() {
@@ -74,6 +79,7 @@ interface Data {
   employees: Employee[];
   absences: Absence[];
   peaks: Peak[];
+  swaps: Swap[];
   plan: WeekPlan;
 }
 
@@ -84,14 +90,14 @@ interface Blockers {
 
 const errorMessage = (error: unknown) =>
   error instanceof ApiError && error.code === "option_outdated"
-    ? "Les absences ou les renforts ont changé depuis cette proposition. Relancez le calcul."
+    ? "Les absences, les renforts ou les échanges ont changé depuis cette proposition. Relancez le calcul."
     : "L'opération a échoué. Réessayez.";
 
 function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: boolean }) {
   const [data, setData] = useState<Data>();
   const [cycleMissing, setCycleMissing] = useState(false);
   const [error, setError] = useState<string>();
-  const [adding, setAdding] = useState<"absence" | "peak">();
+  const [adding, setAdding] = useState<"absence" | "peak" | "swap">();
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
   const [selected, setSelected] = useState<Objective>();
@@ -99,14 +105,21 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
 
   const load = useCallback(async () => {
     try {
-      const [employees, absences, peaks, plan] = await Promise.all([
+      const [employees, absences, peaks, swaps, plan] = await Promise.all([
         getEmployees(),
         getAbsences(),
         getPeaks(),
+        getSwaps(),
         getWeek(monday),
       ]);
       setCycleMissing(false);
-      setData({ employees: employees.filter(({ active }) => active), absences, peaks, plan });
+      setData({
+        employees: employees.filter(({ active }) => active),
+        absences,
+        peaks,
+        swaps,
+        plan,
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "cycle_not_set") setCycleMissing(true);
       else setError("Impossible de charger la semaine. Rechargez la page pour réessayer.");
@@ -217,7 +230,16 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     ({ employee_id, start_date, end_date }) =>
       nameOf(employee_id) && start_date <= addDays(monday, 5) && end_date >= monday,
   );
-  const peaks = data.peaks.filter(({ date }) => date >= monday && date <= addDays(monday, 5));
+  const inWeek = (date: string) => date >= monday && date <= addDays(monday, 5);
+  const peaks = data.peaks.filter(({ date }) => inWeek(date));
+  const swaps = data.swaps.filter(
+    (swap) =>
+      nameOf(swap.employee_id) &&
+      nameOf(swap.other_employee_id) &&
+      (inWeek(swap.date) || inWeek(swap.other_date)),
+  );
+  // Packers have fixed hours: the solver does not place them.
+  const swappable = employees.filter(({ role }) => role !== "packer");
   const choice = selected && options[selected];
   const proposed = typeof choice === "object" ? choice.schedule : null;
 
@@ -268,6 +290,26 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
             </ul>
           </>
         )}
+        {swaps.length > 0 && (
+          <>
+            <h2>Échanges</h2>
+            <ul>
+              {swaps.map((swap) => (
+                <li key={swap.id}>
+                  {describeSwap(swap, nameOf)}
+                  <button
+                    type="button"
+                    aria-label={`Supprimer l'échange ${describeSwap(swap, nameOf)}`}
+                    disabled={busy}
+                    onClick={() => change(() => deleteSwap(swap.id))}
+                  >
+                    Supprimer
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <div className="row">
           <button
             type="button"
@@ -282,6 +324,13 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
             onClick={() => setAdding("peak")}
           >
             Ajouter un renfort
+          </button>
+          <button
+            type="button"
+            disabled={busy || swappable.length < 2}
+            onClick={() => setAdding("swap")}
+          >
+            Ajouter un échange
           </button>
           <button
             type="button"
@@ -348,6 +397,14 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
         <PeakForm
           date={monday}
           onSave={(peak) => add(addPeak(peak))}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
+      {adding === "swap" && (
+        <SwapForm
+          employees={swappable}
+          date={monday}
+          onSave={(swap) => add(addSwap(swap))}
           onClose={() => setAdding(undefined)}
         />
       )}

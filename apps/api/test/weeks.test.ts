@@ -45,7 +45,7 @@ async function hire(name: string, role: string): Promise<string> {
 }
 
 beforeEach(async () => {
-  for (const table of ["employees", "cycle", "week_options", "week_versions"]) {
+  for (const table of ["employees", "peaks", "cycle", "week_options", "week_versions"]) {
     await env.DB.exec(`DELETE FROM ${table}`);
   }
   vi.stubGlobal("fetch", solver);
@@ -186,7 +186,6 @@ test("the solver explains a week without a schedule, from the same anonymous pro
 });
 
 test("a peak of the week reaches the solver, and outdates options that miss it", async () => {
-  await env.DB.exec("DELETE FROM peaks");
   const peak = { date: "2026-03-10", start: "15:00", end: "18:00", staff: 1 };
   expect((await call("POST", "/peaks", { ...peak, date: "2026-03-15" })).status).toBe(400); // Sunday
   const saturday = { ...peak, date: "2026-03-14", end: "19:00" };
@@ -209,4 +208,44 @@ test("a peak of the week reaches the solver, and outdates options that miss it",
   solverAnswers({ schedule: { [sam]: { tuesday: EVENING } } });
   await call("POST", `${options}/even_days`);
   expect((await call("POST", `${options}/even_days/apply`)).status).toBe(200);
+});
+
+test("a swap reaches the solver as traded days, once", async () => {
+  const lou = await hire("Lou Martin", "technician");
+  await call("PUT", `/schedule/B/${lou}/wednesday`, EVENING);
+  const swap = {
+    employee_id: sam,
+    date: "2026-03-10",
+    other_employee_id: lou,
+    other_date: "2026-03-11",
+  };
+  const refused = await call("POST", "/swaps", { ...swap, other_employee_id: packer });
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toEqual({ error: "fixed_hours" });
+
+  solverAnswers({ schedule: { [sam]: { tuesday: MORNING }, [lou]: { wednesday: EVENING } } });
+  await call("POST", `${options}/even_days`);
+  expect((await call("POST", "/swaps", swap)).status).toBe(201);
+  expect((await call("POST", `${options}/even_days/apply`)).status).toBe(409);
+
+  const traded = { [sam]: { wednesday: EVENING }, [lou]: { tuesday: MORNING } };
+  solverAnswers({ schedule: traded });
+  await call("POST", `${options}/even_days`);
+  const trades = [
+    { day: "tuesday", off: sam, on: lou },
+    { day: "wednesday", off: lou, on: sam },
+  ];
+  expect(sentToSolver()).toMatchObject({
+    trades,
+    current: {
+      [sam]: { tuesday: [], wednesday: EVENING },
+      [lou]: { tuesday: MORNING, wednesday: [] },
+    },
+  });
+  expect((await call("POST", `${options}/even_days/apply`)).status).toBe(200);
+
+  // Solving again does not trade the days back.
+  solverAnswers({ status: "timeout" });
+  await call("POST", `${options}/even_days`);
+  expect(sentToSolver()).toMatchObject({ trades, current: traded });
 });

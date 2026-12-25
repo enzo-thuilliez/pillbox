@@ -1,5 +1,9 @@
 -- An invented team for local development (ADR-008). Replaces whatever the local database holds.
 DELETE FROM employees;
+DELETE FROM peaks;
+DELETE FROM week_options;
+DELETE FROM week_versions;
+DELETE FROM cycle;
 
 INSERT INTO employees (id, name, role, hours_a, hours_b, active, notes) VALUES
   (1, 'Alix', 'pharmacist', 35, 35, 1, ''),

@@ -123,6 +123,14 @@ class Peak(_Model):
     staff: int = Field(ge=1, le=20)
 
 
+class DayTrade(_Model):
+    """One day of a swap: `off` gives it away and `on` works instead. Always met."""
+
+    day: Day
+    off: EmployeeId
+    on: EmployeeId
+
+
 class TeamPreferences(_Model):
     """Pharmacy-wide preferences. Hard constraints are deliberately not listed: they are
     always on."""
@@ -155,6 +163,7 @@ class SolveRequest(_Model):
         description="Schedule the result stays close to, when it is no longer the reference.",
     )
     peaks: list[Peak] = Field(default=[], max_length=100)
+    trades: list[DayTrade] = Field(default=[], max_length=100)
     team_preferences: TeamPreferences = TeamPreferences()
 
     @model_validator(mode="after")
@@ -166,6 +175,8 @@ class SolveRequest(_Model):
             raise ValueError("rule ids must be unique")
         if not {rule.employee_id for rule in self.rules} <= employee_ids:
             raise ValueError("a rule targets an unknown employee")
+        if not {id for trade in self.trades for id in (trade.off, trade.on)} <= employee_ids:
+            raise ValueError("a trade has an unknown employee")
         if not self.reference.keys() <= employee_ids:
             raise ValueError("the reference schedule has an unknown employee")
         if self.current is not None and not self.current.keys() <= employee_ids:

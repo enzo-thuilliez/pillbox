@@ -7,4 +7,5 @@ export * from "./peak";
 export * from "./rule";
 export * from "./schedule";
 export * from "./solver";
+export * from "./swap";
 export * from "./week";

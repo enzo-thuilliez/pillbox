@@ -184,3 +184,29 @@ test("the solver explains a week without a schedule, from the same anonymous pro
   solver.mockResolvedValueOnce(new Response(null, { status: 500 }));
   expect((await call("POST", `/weeks/${MONDAY}/explain`)).status).toBe(503);
 });
+
+test("a peak of the week reaches the solver, and outdates options that miss it", async () => {
+  await env.DB.exec("DELETE FROM peaks");
+  const peak = { date: "2026-03-10", start: "15:00", end: "18:00", staff: 1 };
+  expect((await call("POST", "/peaks", { ...peak, date: "2026-03-15" })).status).toBe(400); // Sunday
+  const saturday = { ...peak, date: "2026-03-14", end: "19:00" };
+  expect((await call("POST", "/peaks", saturday)).status).toBe(400); // closes at 18:00
+
+  solverAnswers({ schedule: { [sam]: { tuesday: MORNING } } });
+  await call("POST", `${options}/even_days`);
+  expect(sentToSolver().peaks).toEqual([]);
+  await call("POST", "/peaks", peak);
+  await call("POST", "/peaks", { ...peak, date: "2026-03-17" }); // another week
+  expect((await call("POST", `${options}/even_days/apply`)).status).toBe(409);
+
+  // Someone leaves before the peak ends.
+  solverAnswers({ schedule: { [sam]: { tuesday: [{ start: "15:00", end: "17:00" }] } } });
+  await call("POST", `${options}/even_days`);
+  const { date: _date, ...sent } = peak;
+  expect(sentToSolver().peaks).toEqual([{ day: "tuesday", ...sent }]);
+  expect((await call("POST", `${options}/even_days/apply`)).status).toBe(409);
+
+  solverAnswers({ schedule: { [sam]: { tuesday: EVENING } } });
+  await call("POST", `${options}/even_days`);
+  expect((await call("POST", `${options}/even_days/apply`)).status).toBe(200);
+});

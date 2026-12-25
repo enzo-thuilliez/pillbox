@@ -148,6 +148,23 @@ def test_an_absence_overrides_a_must_be_present_rule(priority: str) -> None:
     assert response.unmet_preferences == []
 
 
+def test_a_peak_gets_its_staff() -> None:
+    peak = {"day": "thursday", "start": "16:00", "end": "18:00", "staff": 6}
+    slots = range(to_minutes("16:00"), to_minutes("18:00"), 30)
+
+    def fewest_on_site(schedule: WeekSchedule) -> int:
+        return min(
+            sum(is_covered(week[Day.THURSDAY], slot) for week in schedule.values())
+            for slot in slots
+        )
+
+    assert fewest_on_site(schedule_of(solve(GOLDEN))) < 6
+    request = changed(peaks=[peak])
+    schedule = schedule_of(solve(request))
+    assert_hard_constraints(request, schedule)
+    assert fewest_on_site(schedule) >= 6
+
+
 def test_an_impossible_problem_is_infeasible() -> None:
     technicians = [e.model_dump() for e in GOLDEN.employees if e.role is not Role.PHARMACIST]
     response = solve(changed(employees=technicians, rules=[], reference={}))

@@ -10,6 +10,8 @@ import type {
   Explanation,
   Objective,
   Option,
+  Peak,
+  PeakInput,
   Rule,
   RuleInput,
   Schedule,
@@ -58,6 +60,10 @@ export const putDay = (week: Week, employeeId: string, day: Day, shifts: Shift[]
 export const getAbsences = () => request<Absence[]>("/absences");
 export const addAbsence = (absence: AbsenceInput) => request<Absence>("/absences", "POST", absence);
 export const deleteAbsence = (id: string) => request<void>(`/absences/${id}`, "DELETE");
+
+export const getPeaks = () => request<Peak[]>("/peaks");
+export const addPeak = (peak: PeakInput) => request<Peak>("/peaks", "POST", peak);
+export const deletePeak = (id: string) => request<void>(`/peaks/${id}`, "DELETE");
 
 export const askCopilot = (message: CopilotRequest) =>
   request<CopilotReply>("/copilot", "POST", message);

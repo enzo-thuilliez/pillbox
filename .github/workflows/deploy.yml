@@ -1,25 +1,28 @@
 name: Deploy
 
-# Deploys the solver, the API and the web app from main, and a preview of the web app per pull
-# request. Off until DEPLOY_ENABLED is "true". Everything fits the free plans (ADR-009).
+# Deploys the solver, the API, the web app and the public demo from main, and a preview of the web
+# app per pull request, on the demo's invented team. Off until DEPLOY_ENABLED is "true". Everything fits the free plans (ADR-009).
 #
 # One-time setup:
 #   1. Hugging Face: create a Docker Space (free CPU). In its settings, add the secret
 #      SOLVER_TOKEN: a long random value, e.g. from `openssl rand -hex 32`.
 #   2. Cloudflare, from apps/api: `npx wrangler login`, then
-#      `npx wrangler d1 create pillbox --jurisdiction eu` (ADR-005). Keep the ID it prints.
+#      `npx wrangler d1 create pillbox --jurisdiction eu` (ADR-005) and
+#      `npx wrangler d1 create pillbox-demo --jurisdiction eu`. Keep the IDs they print.
 #   3. From apps/web: `npx wrangler pages project create pillbox --production-branch main`.
-#   4. Cloudflare dashboard, Pages project, Settings: turn on the Access policy, for previews AND
-#      for the pages.dev address itself, with the emails allowed in. Copy its audience (AUD) tag.
+#   4. Cloudflare dashboard, Zero Trust, Access: protect pillbox.pages.dev itself, with the emails
+#      allowed in, and copy the audience (AUD) tag. Leave *.pillbox.pages.dev open: the demo and
+#      the previews live there, and only reach the invented team.
 #   5. GitHub, Settings, Secrets and variables, Actions.
 #      Secrets: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Pages: edit),
 #        HF_TOKEN (write access to the Space only).
 #      Variables: HF_SPACE (user/name), SOLVER_URL (https://user-name.hf.space), D1_DATABASE_ID,
-#        ACCESS_TEAM_DOMAIN (example.cloudflareaccess.com), ACCESS_AUD.
+#        D1_DEMO_DATABASE_ID, ACCESS_TEAM_DOMAIN (example.cloudflareaccess.com), ACCESS_AUD.
 #   6. Add the variable DEPLOY_ENABLED = true, then run this workflow by hand. The web app comes
 #      last: until step 4 is done, the API refuses every request.
-#   7. From apps/api, once: `npx wrangler secret put SOLVER_TOKEN --name pillbox-api`, with the
-#      value of step 1.
+#   7. From apps/api, once: `npx wrangler secret put SOLVER_TOKEN`, with the value of
+#      step 1. Then again with `--env demo`.
+# The demo is at https://demo.pillbox.pages.dev.
 on:
   push:
     branches: [main]
@@ -75,22 +78,35 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
         working-directory: .
-      - name: Use the real database
+      - name: Use the real databases
         env:
-          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          MAIN: ${{ vars.D1_DATABASE_ID }}
+          DEMO: ${{ vars.D1_DEMO_DATABASE_ID }}
         run: |
-          [[ "$D1_DATABASE_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "D1_DATABASE_ID is not set"; exit 1; }
-          sed -i "s/00000000-0000-0000-0000-000000000000/$D1_DATABASE_ID/" wrangler.jsonc
-      - run: npx wrangler d1 migrations apply DB --remote
+          for id in "$MAIN" "$DEMO"; do
+            [[ "$id" =~ ^[0-9a-f-]{36}$ ]] || { echo "A database ID is not set"; exit 1; }
+          done
+          [[ "$MAIN" != "$DEMO" ]] || { echo "The demo needs its own database"; exit 1; }
+          sed -i "s/00000000-0000-0000-0000-000000000000/$MAIN/" wrangler.jsonc
+          sed -i "s/00000000-0000-0000-0000-00000000demo/$DEMO/" wrangler.jsonc
+      - run: npx wrangler d1 migrations apply DB --env="" --remote
       - env:
           ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
           ACCESS_AUD: ${{ vars.ACCESS_AUD }}
           SOLVER_URL: ${{ vars.SOLVER_URL }}
         run: >-
-          npx wrangler deploy
+          npx wrangler deploy --env=""
           --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
           --var "ACCESS_AUD:$ACCESS_AUD"
           --var "SOLVER_URL:$SOLVER_URL"
+      - name: Deploy the demo's API, with a fresh invented team
+        env:
+          SOLVER_URL: ${{ vars.SOLVER_URL }}
+        run: |
+          npx wrangler d1 migrations apply DB --env demo --remote
+          npx wrangler deploy --env demo --var "SOLVER_URL:$SOLVER_URL"
+          npx wrangler d1 execute DB --env demo --remote --yes --file seed.sql
+          npx wrangler d1 execute DB --env demo --remote --yes --file demo.sql
 
   web:
     needs: api
@@ -118,8 +134,16 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
         working-directory: .
-      - run: npm run build
-      - name: Deploy, as production from main and as a preview from any other branch
+      - name: Deploy the web app
+        if: github.event_name != 'pull_request'
+        run: |
+          npm run build
+          npx wrangler pages deploy --branch main --commit-hash "$GITHUB_SHA"
+      - name: Deploy the demo, or the preview of a pull request
         env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: npx wrangler pages deploy --branch "$BRANCH" --commit-hash "$GITHUB_SHA"
+          VITE_DEMO: "true"
+          # The prefix keeps a branch named "main" or "demo" in a pull request away from both.
+          BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'demo' }}
+        run: |
+          npm run build
+          npx wrangler pages deploy --branch "$BRANCH" --commit-hash "$GITHUB_SHA"

@@ -34,6 +34,7 @@ import {
 } from "./api";
 import { Copilot } from "./Copilot";
 import { addDays, currentMonday, formatLongDate } from "./dates";
+import { isDemo } from "./demo";
 import { describeAbsence, describePeak, describeSwap } from "./events";
 import { NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
@@ -54,12 +55,15 @@ export function WeekScreen() {
 
   return (
     <>
-      <Copilot
-        onSaved={(week) => {
-          setMonday(week);
-          setRequests((count) => count + 1);
-        }}
-      />
+      {/* The demo has no LLM. */}
+      {!isDemo() && (
+        <Copilot
+          onSaved={(week) => {
+            setMonday(week);
+            setRequests((count) => count + 1);
+          }}
+        />
+      )}
       <header>
         <h1>Semaine du {formatLongDate(monday)}</h1>
         <button type="button" onClick={() => browse(-7)}>

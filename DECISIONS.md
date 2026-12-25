@@ -146,3 +146,15 @@ ones, supersede them instead.
   requires a token shared with the API. Previews get no API at all.
 - **Consequences:** One Access application to set up, and no CORS. A preview shows the screens
   but no data. Everything deploys from `main` with one workflow, off until the accounts exist.
+
+## ADR-015: The demo and the previews share an invented team
+
+- **Status:** accepted (2026-12-24), completes ADR-006, replaces "no API for previews" in ADR-014
+- **Context:** The public demo needs its own deployment, and previews are of little use without
+  data. A demo open to anyone shares the daily free allowances of the account.
+- **Decision:** A second API Worker, `pillbox-api-demo`, has its own database and no Access. The
+  Pages preview environment talks to it: the demo is the `demo` branch of the same project. A
+  nightly job erases it and puts the invented team back. It has no LLM, so visitors use the forms.
+- **Consequences:** Real data is never one setting away from the public: another Worker and
+  another database hold it. Visitors see each other's changes until the reset. The demo shares the
+  solver, so heavy use would slow the pharmacy down.

@@ -7,6 +7,8 @@ export interface Env {
   SOLVER_URL: string;
   /** Shared with the solver, which is on a public address. Not needed locally. */
   SOLVER_TOKEN?: string;
+  /** "true" on the public demo only: every night, its database is erased and seeded. */
+  DEMO?: string;
   AUTH: string;
   /** e.g. `example.cloudflareaccess.com` */
   ACCESS_TEAM_DOMAIN: string;

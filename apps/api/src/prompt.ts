@@ -24,6 +24,7 @@ Règles :
 - Ne remplis que ce que le message dit clairement. N'invente rien : laisse de côté tout champ absent ou douteux, il sera demandé ensuite.
 - « quelqu'un » n'est pas un identifiant : laisse alors le champ de côté.
 - Une absence d'un seul jour commence et finit le même jour. « Jusqu'à jeudi » inclut jeudi.
+- start_time et end_time ne servent qu'à une absence de quelques heures, un seul jour : « mardi de 14h à 16h ». « Le matin » va de 08:30 à 13:00, « l'après-midi » de 13:00 à 19:30, « à partir de 16h » finit à 19:30.
 - Un jour de la semaine sans date désigne le prochain à venir, aujourd'hui compris.
 - Les heures sont au format HH:MM, à l'heure pile ou à la demie.
 - Si le message ne correspond à aucun outil, n'appelle aucun outil.

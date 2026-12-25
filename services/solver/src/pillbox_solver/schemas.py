@@ -62,13 +62,29 @@ class Shift(_Model):
 WeekSchedule = dict[EmployeeId, dict[Day, list[Shift]]]
 
 
+class AbsentHours(_Model):
+    """Part of a day away."""
+
+    day: Day
+    start: HalfHour
+    end: HalfHour
+
+
 class Employee(_Model):
     """Someone the solver places. Staff with fixed hours are not part of the problem."""
 
     id: EmployeeId
     role: Role
     contract_hours: float = Field(ge=0, le=60, multiple_of=0.5)
+    extra_hours: float = Field(
+        default=0,
+        ge=-60,
+        le=60,
+        multiple_of=0.5,
+        description="Accepted by the user for this week; negative for fewer hours.",
+    )
     absent_days: frozenset[Day] = frozenset()
+    absent_hours: list[AbsentHours] = Field(default=[], max_length=100)
 
 
 class _Rule(_Model):
@@ -114,6 +130,23 @@ Rule = Annotated[
 ]
 
 
+class Peak(_Model):
+    """A one-off need for more staff than the usual minimum. Always met."""
+
+    day: Day
+    start: HalfHour
+    end: HalfHour
+    staff: int = Field(ge=1, le=20)
+
+
+class DayTrade(_Model):
+    """One day of a swap: `off` gives it away and `on` works instead. Always met."""
+
+    day: Day
+    off: EmployeeId
+    on: EmployeeId
+
+
 class TeamPreferences(_Model):
     """Pharmacy-wide preferences. Hard constraints are deliberately not listed: they are
     always on."""
@@ -145,6 +178,12 @@ class SolveRequest(_Model):
         default=None,
         description="Schedule the result stays close to, when it is no longer the reference.",
     )
+    closed_days: frozenset[Day] = Field(
+        default=frozenset(),
+        description="Nobody works, and the hours planned that day come off the contract.",
+    )
+    peaks: list[Peak] = Field(default=[], max_length=100)
+    trades: list[DayTrade] = Field(default=[], max_length=100)
     team_preferences: TeamPreferences = TeamPreferences()
 
     @model_validator(mode="after")
@@ -156,6 +195,8 @@ class SolveRequest(_Model):
             raise ValueError("rule ids must be unique")
         if not {rule.employee_id for rule in self.rules} <= employee_ids:
             raise ValueError("a rule targets an unknown employee")
+        if not {id for trade in self.trades for id in (trade.off, trade.on)} <= employee_ids:
+            raise ValueError("a trade has an unknown employee")
         if not self.reference.keys() <= employee_ids:
             raise ValueError("the reference schedule has an unknown employee")
         if self.current is not None and not self.current.keys() <= employee_ids:
@@ -185,6 +226,40 @@ class UnmetPreference(_Model):
     amount: int = Field(description="Half-hours over the limit; missed days for must_be_present.")
     reason: Reason
     overridden_by: RuleId | None = None
+
+
+class StaffNeeded(StrEnum):
+    PHARMACIST = "pharmacist"
+    STAFF = "staff"
+
+
+class BlockingRule(_Model):
+    rule_id: RuleId
+    days: list[Day]
+
+
+class BlockingHours(_Model):
+    employee_id: EmployeeId
+    extra_hours: float = Field(
+        multiple_of=0.5, description="Hours to work over the contract; negative when under it."
+    )
+
+
+class MissingStaff(_Model):
+    who: StaffNeeded
+    day: Day
+    start: HalfHour
+    end: HalfHour
+    missing: int = Field(ge=1)
+
+
+class ExplainResponse(_Model):
+    """The least that has to give for a schedule to exist. Another choice may work as well."""
+
+    status: Status = Field(description="`feasible` when a smaller change may do.")
+    rules: list[BlockingRule] = []
+    hours: list[BlockingHours] = []
+    staff: list[MissingStaff] = []
 
 
 class SolveResponse(_Model):

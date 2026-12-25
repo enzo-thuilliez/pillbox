@@ -1,4 +1,5 @@
 import {
+  type AbsentHours,
   type Day,
   daySchema,
   type Employee,
@@ -24,14 +25,19 @@ interface Props {
   week: Week;
   /** The Monday of a dated week, to show the dates. */
   monday?: string;
+  closedDays?: Day[];
   absentDays?: Record<string, Day[]>;
+  absentHours?: Record<string, AbsentHours[]>;
+  /** Hours accepted for this week, on top of the contract. */
+  extraHours?: Record<string, number>;
   /** The schedule to compare with: the days that differ stand out. */
   before?: WeekSchedule | undefined;
   onEdit?: (employee: Employee, day: Day) => void;
 }
 
 export function ScheduleTable(props: Props) {
-  const { employees, schedule, week, monday, absentDays = {}, before, onEdit } = props;
+  const { employees, schedule, week, monday, before, onEdit } = props;
+  const { closedDays = [], absentDays = {}, absentHours = {}, extraHours = {} } = props;
   return (
     <div className="table-scroll">
       <table>
@@ -60,6 +66,13 @@ export function ScheduleTable(props: Props) {
               </th>
               {daySchema.options.map((day) => {
                 const shifts = schedule[employee.id]?.[day] ?? [];
+                if (closedDays.includes(day)) {
+                  return (
+                    <td key={day} className="absent">
+                      Fermé
+                    </td>
+                  );
+                }
                 if (absentDays[employee.id]?.includes(day)) {
                   return (
                     <td key={day} className="absent">
@@ -83,20 +96,29 @@ export function ScheduleTable(props: Props) {
                   );
                 }
                 const previous = before?.[employee.id]?.[day] ?? [];
+                const away = absentHours[employee.id]?.filter((hours) => hours.day === day) ?? [];
                 const changed = before !== undefined && !sameShifts(previous, shifts);
                 return (
                   <td key={day} className={changed ? "changed" : undefined}>
                     <div className="day">
                       <Halves shifts={shifts} />
                     </div>
+                    {away.length > 0 && <small>absent·e : {formatShifts(away)}</small>}
                     {changed && <small>avant : {formatShifts(previous)}</small>}
                   </td>
                 );
               })}
               <Total
-                worked={weekHours(schedule, employee.id)}
-                // An absence takes hours off the contract: there is nothing to compare with.
-                contract={absentDays[employee.id] ? undefined : contractHours(employee, week)}
+                worked={weekHours(schedule, employee.id, absentDays[employee.id])}
+                // Closed days, absences and accepted hours change what is due this week: there is nothing to compare with.
+                contract={
+                  closedDays.length > 0 ||
+                  absentDays[employee.id] ||
+                  absentHours[employee.id] ||
+                  extraHours[employee.id]
+                    ? undefined
+                    : contractHours(employee, week)
+                }
               />
             </tr>
           ))}
@@ -108,10 +130,14 @@ export function ScheduleTable(props: Props) {
 
 function Halves({ shifts }: { shifts: Shift[] }) {
   const [morning, afternoon] = splitDay(shifts);
+  // A few hours away can cut a day into three.
+  const rest = shifts.slice(2);
   return (
     <>
       <span className={morning && "shift"}>{morning && formatShift(morning)}</span>
-      <span className={afternoon && "shift"}>{afternoon && formatShift(afternoon)}</span>
+      <span className={afternoon && "shift"}>
+        {afternoon && [afternoon, ...rest].map(formatShift).join(", ")}
+      </span>
     </>
   );
 }

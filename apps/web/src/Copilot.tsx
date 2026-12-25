@@ -1,6 +1,6 @@
-import type { AbsenceInput, Draft, Event } from "@pillbox/schema";
+import type { Draft, Event } from "@pillbox/schema";
 import { type FormEvent, useState } from "react";
-import { addAbsence, askCopilot, getEmployees } from "./api";
+import { ApiError, addAbsence, addPeak, addSwap, askCopilot, getEmployees } from "./api";
 import { addDays, currentMonday, formatLongDate, mondayOf } from "./dates";
 import { describeEvent } from "./events";
 
@@ -10,19 +10,59 @@ interface Message {
 }
 
 interface Props {
-  /** Called with the Monday of the week to plan, once the absence is saved. */
-  onAbsence: (monday: string) => void;
+  /** Called with the Monday of the week to plan, once the request is saved. */
+  onSaved: (monday: string) => void;
+}
+
+const CONFIRM = {
+  absence: "Confirmer l'absence",
+  peak: "Confirmer le renfort",
+  swap: "Confirmer l'échange",
+};
+
+function save(event: Event) {
+  switch (event.type) {
+    case "absence":
+      return addAbsence(event.data);
+    case "peak":
+      return addPeak(event.data);
+    case "swap":
+      return addSwap(event.data);
+  }
+}
+
+/** The first and last days a request changes. */
+function daysOf({ type, data }: Event): [first: string, last: string] {
+  switch (type) {
+    case "absence":
+      return [data.start_date, data.end_date];
+    case "peak":
+      return [data.date, data.date];
+    case "swap":
+      return data.date < data.other_date
+        ? [data.date, data.other_date]
+        : [data.other_date, data.date];
+  }
+}
+
+/** What is left to plan after the first week. */
+function reminder(event: Event, monday: string): string {
+  const [, last] = daysOf(event);
+  if (last <= addDays(monday, 6)) return "";
+  return event.type === "swap"
+    ? ` L'échange touche aussi la semaine du ${formatLongDate(mondayOf(last))} : pensez à la replanifier.`
+    : " L'absence continue après : pensez aux semaines suivantes.";
 }
 
 /** The first week still to plan: an absence may have started in a past one. */
-function weekToPlan({ start_date, end_date }: AbsenceInput): string {
-  const first = mondayOf(start_date);
+function weekToPlan(event: Event): string {
+  const [first, last] = daysOf(event);
   const current = currentMonday();
-  return first < current && end_date >= current ? current : first;
+  return mondayOf(first) < current && last >= current ? current : mondayOf(first);
 }
 
 /** Turns a sentence into an event. Nothing is saved until the user confirms it. */
-export function Copilot({ onAbsence }: Props) {
+export function Copilot({ onSaved }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   /** What is understood so far. It goes with the next message, which may complete or correct it. */
@@ -66,23 +106,24 @@ export function Copilot({ onAbsence }: Props) {
     setBusy(false);
   }
 
-  async function confirm(absence: AbsenceInput) {
+  async function confirm(request: Event) {
     setError(undefined);
     setBusy(true);
     try {
-      await addAbsence(absence);
-      const monday = weekToPlan(absence);
-      const continues = absence.end_date > addDays(monday, 6);
+      await save(request);
+      const monday = weekToPlan(request);
       say(
         "copilot",
-        `C'est enregistré. Voici des propositions pour la semaine du ${formatLongDate(monday)}.${
-          continues ? " L'absence continue après : pensez aux semaines suivantes." : ""
-        }`,
+        `C'est enregistré. Voici des propositions pour la semaine du ${formatLongDate(monday)}.${reminder(request, monday)}`,
       );
       forget();
-      onAbsence(monday);
-    } catch {
-      setError("L'enregistrement a échoué. Réessayez.");
+      onSaved(monday);
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError && cause.code === "fixed_hours"
+          ? "Un·e conditionneur·euse a des horaires fixes : cet échange n'est pas possible."
+          : "L'enregistrement a échoué. Réessayez.",
+      );
     }
     setBusy(false);
   }
@@ -99,19 +140,16 @@ export function Copilot({ onAbsence }: Props) {
           ))}
         </div>
       )}
-      {event && event.type !== "absence" && (
-        <p>Les renforts et les échanges ne sont pas encore pris en compte dans les plannings.</p>
-      )}
       {draft && (
         <div className="row confirm">
-          {event?.type === "absence" && (
+          {event && (
             <button
               type="button"
               className="primary"
               disabled={busy}
-              onClick={() => confirm(event.data)}
+              onClick={() => confirm(event)}
             >
-              Confirmer l'absence
+              {CONFIRM[event.type]}
             </button>
           )}
           <button type="button" disabled={busy} onClick={forget}>

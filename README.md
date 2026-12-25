@@ -14,8 +14,12 @@ copilot turns "Sam is sick until Thursday" into feasible options you pick with o
 
 </div>
 
+![Elsa is away for two days: three schedules are proposed, and one is applied](docs/demo.gif)
+
+*An invented team. Someone is away for two days: the solver proposes, you pick.*
+
 > **Status: M1, not deployed yet.** Rewrite of a production prototype used daily by an independent
-> pharmacy in France. The solver, the API and the screens run locally; deployment is next
+> pharmacy in France. Everything runs locally and the deployment is ready to be turned on
 > ([#8](https://github.com/enzo-thuilliez/pillbox/issues/8)). See the [roadmap](https://github.com/enzo-thuilliez/pillbox/milestones).
 
 ## Why
@@ -31,13 +35,16 @@ rule.
 flowchart LR
     user["Pharmacist<br/>browser"] --> access["Cloudflare Access"]
     access --> web["Web app<br/>React · Vite"]
-    web --> api["API<br/>Cloudflare Worker"]
+    web -- "/api" --> api["API<br/>Cloudflare Worker<br/>no public address"]
     api <--> d1[("D1 · EU<br/>names stay here")]
     api -- "pseudonymous request" --> llm["Workers AI<br/>copilot"]
     llm -- "typed event" --> api
     api -- "pseudonymous problem" --> solver["CP-SAT solver<br/>FastAPI · HF Space"]
-    solver -- "2–3 schedules" --> api
+    solver -- "up to 3 schedules,<br/>or what blocks them" --> api
 ```
+
+The public demo and the previews of pull requests use a second API and database, with an
+invented team only ([ADR-015](DECISIONS.md#adr-015-the-demo-and-the-previews-share-an-invented-team)).
 
 The API is the only component that knows real names. The copilot and the solver only ever see
 IDs like `E3` ([ADR-007](DECISIONS.md#adr-007-pseudonymize-before-any-call-that-leaves-the-api)).
@@ -50,12 +57,18 @@ IDs like `E3` ([ADR-007](DECISIONS.md#adr-007-pseudonymize-before-any-call-that-
    shared between people, shorter days.
 4. You pick one; it is applied, and can be undone.
 
-The LLM never writes a schedule. It extracts structured events and explains results. Every
+It handles absences, busy times that need more people, and two people swapping days. When no
+schedule is possible, the app says what blocks it, such as the hours without a pharmacist.
+
+The LLM never writes a schedule. It extracts structured events. Every
 schedule comes from the solver
 ([ADR-003](DECISIONS.md#adr-003-the-llm-is-an-interface-never-the-optimizer)).
 
-For now only absences change the schedule: the copilot has events for peaks and swaps, but the
-solver does not apply them yet.
+### Does the copilot understand?
+
+[`evals/`](evals) holds 32 requests in French with the expected event, run against the real model.
+No score yet: it needs the Cloudflare account that comes with
+[#8](https://github.com/enzo-thuilliez/pillbox/issues/8).
 
 ## Stack
 

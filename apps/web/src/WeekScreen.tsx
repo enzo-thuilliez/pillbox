@@ -44,14 +44,16 @@ import { addDays, currentMonday, formatLongDate, formatShortDate } from "./dates
 import { isDemo } from "./demo";
 import { describeAbsence, describePeak, describeSwap } from "./events";
 import { failureDetail, reportFailure } from "./failures";
-import { HOLIDAY_LABELS } from "./labels";
+import { HOLIDAY_LABELS, OBJECTIVE_LABELS } from "./labels";
 import { formatExtra, NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { PeakForm } from "./PeakForm";
 import { ScheduleTable } from "./ScheduleTable";
 import { SwapForm } from "./SwapForm";
+import { useSolverStatus, wakeSolver } from "./solverStatus";
 import { Problem } from "./ui/Problem";
 import { toast } from "./ui/toast";
+import { Loading, Sign, type Step } from "./ui/Waiting";
 
 /** One dated week: who is away, what the solver proposes, what is applied. */
 export function WeekScreen() {
@@ -111,6 +113,27 @@ interface Outcome {
   undo?: () => Promise<unknown>;
 }
 
+/** What the solver never gives up on, to read while it works. */
+const FACTS = [
+  "Un·e pharmacien·ne est là à chaque heure d'ouverture.",
+  "Les heures de chaque contrat sont respectées.",
+  "Une personne absente n'est jamais planifiée.",
+  "Une vacation dure au moins deux heures.",
+  "Toutes les règles obligatoires sont suivies.",
+];
+
+function stepOf(objective: Objective, option: OptionState | undefined, asleep: boolean): Step {
+  const state =
+    option === "loading"
+      ? asleep
+        ? "waiting"
+        : "running"
+      : option === "failed"
+        ? "failed"
+        : "done";
+  return { label: OBJECTIVE_LABELS[objective], state };
+}
+
 /** What to send to create an item again. */
 function withoutId<Item extends { id: string }>({ id: _, ...rest }: Item) {
   return rest;
@@ -125,6 +148,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
   const [rules, setRules] = useState<Rule[]>([]);
   const [selected, setSelected] = useState<Objective>();
+  const solver = useSolverStatus();
   const [blockers, setBlockers] = useState<Blockers | "loading" | "failed">();
 
   const load = useCallback(async () => {
@@ -203,6 +227,8 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
     getRules()
       .then(setRules)
       .catch(() => setRules([]));
+    // Tells apart a solver that sleeps from one that computes.
+    wakeSolver();
     setOptions({ fewest_changes: "loading", shared_changes: "loading", even_days: "loading" });
     const answers = await Promise.all(
       objectiveSchema.options.map(async (objective) => {
@@ -293,7 +319,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
   if (error) {
     return <Problem title="Impossible d'afficher la semaine" detail={error} onRetry={load} />;
   }
-  if (!data) return <p>Chargement de la semaine…</p>;
+  if (!data) return <Loading label="Chargement de la semaine…" />;
 
   const { employees, plan } = data;
   const nameOf = (id: string) => employees.find((employee) => employee.id === id)?.name;
@@ -523,6 +549,21 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
         </div>
       </section>
 
+      {Object.values(options).includes("loading") && (
+        <Sign
+          title="Trois plannings en préparation"
+          detail={
+            solver === "waking"
+              ? "Le service de calcul se réveille après une pause : cela peut prendre une à deux minutes. Le calcul suit aussitôt."
+              : "Cela prend souvent moins d'une minute. Les premières propositions prêtes s'affichent sans attendre les autres."
+          }
+          steps={objectiveSchema.options.map((objective) =>
+            stepOf(objective, options[objective], solver === "waking"),
+          )}
+          facts={FACTS}
+        />
+      )}
+
       {Object.keys(options).length > 0 && (
         <section className="options" aria-label="Propositions">
           {objectiveSchema.options.map((objective) => (
@@ -548,7 +589,14 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
         </section>
       )}
 
-      {blockers === "loading" && <p role="status">Recherche de ce qui bloque…</p>}
+      {blockers === "loading" && (
+        <Sign
+          title="Aucun planning possible : recherche de ce qui bloque"
+          detail="Le calcul cherche le plus petit changement qui débloquerait la semaine. Cela prend jusqu'à une minute."
+          steps={[{ label: "Recherche de la cause", state: "running" }]}
+          facts={FACTS}
+        />
+      )}
       {blockers === "failed" && (
         <p role="alert">Impossible de dire ce qui bloque. Relancez le calcul dans une minute.</p>
       )}

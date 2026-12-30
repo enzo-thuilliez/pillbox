@@ -13,6 +13,7 @@ import { ROLE_LABELS } from "./labels";
 import { formatHours } from "./shifts";
 import { Problem } from "./ui/Problem";
 import { toast } from "./ui/toast";
+import { Loading } from "./ui/Waiting";
 
 /** Who works in the pharmacy. People who left stay listed: their past weeks still name them. */
 export function TeamScreen() {
@@ -66,7 +67,7 @@ export function TeamScreen() {
         </button>
       </header>
       {error && <Problem title="Impossible d'afficher l'équipe" detail={error} onRetry={load} />}
-      {!employees && !error && <p>Chargement de l'équipe…</p>}
+      {!employees && !error && <Loading label="Chargement de l'équipe…" />}
       {employees && active.length === 0 && <p>Personne dans l'équipe pour le moment.</p>}
       {active.length > 0 && <EmployeeTable employees={active} onEdit={setEditing} />}
       {gone.length > 0 && (

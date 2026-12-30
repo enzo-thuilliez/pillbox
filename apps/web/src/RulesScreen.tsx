@@ -13,6 +13,7 @@ import { RuleForm } from "./RuleForm";
 import { describeConflict, describeRule } from "./rules";
 import { Problem } from "./ui/Problem";
 import { toast } from "./ui/toast";
+import { Loading } from "./ui/Waiting";
 
 /** What the solver must respect, or should try to, for each person. */
 export function RulesScreen() {
@@ -97,7 +98,7 @@ export function RulesScreen() {
         Une règle obligatoire est toujours respectée. Les autres le sont autant que possible.
       </p>
       {error && <Problem title="Impossible d'afficher les règles" detail={error} onRetry={load} />}
-      {!data && !error && <p>Chargement des règles…</p>}
+      {!data && !error && <Loading label="Chargement des règles…" />}
       {data?.employees.length === 0 && <p>Ajoutez d'abord des personnes à l'équipe.</p>}
       {conflicts.length > 0 && (
         <section className="panel" aria-label="Règles contradictoires">

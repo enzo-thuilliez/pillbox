@@ -84,6 +84,8 @@ export const putBackup = (backup: Backup) => request<void>("/backup", "PUT", bac
 export const askCopilot = (message: CopilotRequest) =>
   request<CopilotReply>("/copilot", "POST", message);
 
+export const getSolver = () => request<{ ready: boolean }>("/solver");
+
 export const putCycle = (cycle: Cycle) => request<Cycle>("/cycle", "PUT", cycle);
 export const getWeek = (monday: string) => request<WeekPlan>(`/weeks/${monday}`);
 export const askOption = (monday: string, objective: Objective) =>

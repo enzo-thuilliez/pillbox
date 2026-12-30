@@ -8,6 +8,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/brand.css";
 import "./styles/toast.css";
+import "./styles/waiting.css";
 import "./styles/shell.css";
 import "./styles/schedule.css";
 import "./styles/screens.css";

@@ -14,6 +14,7 @@ import { ScheduleTable } from "./ScheduleTable";
 import { ShiftEditor } from "./ShiftEditor";
 import { Problem } from "./ui/Problem";
 import { toast } from "./ui/toast";
+import { Loading } from "./ui/Waiting";
 
 interface Data {
   employees: Employee[];
@@ -84,7 +85,7 @@ export function ReferenceScreen() {
       </header>
 
       {error && <Problem title="Impossible d'afficher le planning" detail={error} onRetry={load} />}
-      {!data && !error && <p>Chargement du planning…</p>}
+      {!data && !error && <Loading label="Chargement du planning…" />}
       {data?.employees.length === 0 && <p>Aucun employé actif pour le moment.</p>}
       {data && data.employees.length > 0 && (
         <ScheduleTable

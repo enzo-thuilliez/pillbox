@@ -57,7 +57,7 @@
 }
 
 .cross.live path {
-  opacity: 0.14;
+  opacity: 0.2;
   animation: ring 1.6s ease-out infinite;
   animation-delay: calc(var(--ring) * 0.09s);
 }
@@ -68,7 +68,7 @@
   }
 
   75% {
-    opacity: 0.14;
+    opacity: 0.2;
   }
 }
 

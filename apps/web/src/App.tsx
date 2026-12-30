@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { isDemo } from "./demo";
 import { ReferenceScreen } from "./ReferenceScreen";
 import { RulesScreen } from "./RulesScreen";
+import { SolverLamp } from "./SolverLamp";
 import { TeamScreen } from "./TeamScreen";
 import { Background } from "./ui/Background";
 import { Mark } from "./ui/Capsule";
@@ -52,6 +53,7 @@ export function App() {
           <Mark />
           <span>pillbox</span>
         </a>
+        <SolverLamp />
         <nav aria-label="Écrans">
           {SCREENS.map((screen) => (
             <a

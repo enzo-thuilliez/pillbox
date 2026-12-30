@@ -59,7 +59,7 @@ export function ScheduleTable(props: Props) {
         </thead>
         <tbody>
           {employees.map((employee) => (
-            <tr key={employee.id}>
+            <tr key={employee.id} className={employee.role}>
               <th scope="row">
                 {employee.name}
                 <span className={`role ${employee.role}`}>{ROLE_LABELS[employee.role]}</span>

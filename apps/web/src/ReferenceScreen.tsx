@@ -6,10 +6,15 @@ import {
   type Week,
   weekSchema,
 } from "@pillbox/schema";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getEmployees, getSchedule, putDay } from "./api";
+import { failureDetail, reportFailure } from "./failures";
+import { DAY_LABELS } from "./labels";
 import { ScheduleTable } from "./ScheduleTable";
 import { ShiftEditor } from "./ShiftEditor";
+import { Problem } from "./ui/Problem";
+import { toast } from "./ui/toast";
+import { Loading } from "./ui/Waiting";
 
 interface Data {
   employees: Employee[];
@@ -23,15 +28,15 @@ export function ReferenceScreen() {
   const [week, setWeek] = useState<Week>("A");
   const [editing, setEditing] = useState<{ employee: Employee; day: Day }>();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(undefined);
     Promise.all([getEmployees(), getSchedule()])
       .then(([employees, schedule]) =>
         setData({ employees: employees.filter((employee) => employee.active), schedule }),
       )
-      .catch(() =>
-        setError("Impossible de charger le planning. Rechargez la page pour réessayer."),
-      );
+      .catch((cause) => setError(failureDetail(cause)));
   }, []);
+  useEffect(load, [load]);
 
   async function save(employee: Employee, day: Day, shifts: Shift[]) {
     const saved = await putDay(week, employee.id, day, shifts);
@@ -42,6 +47,7 @@ export function ReferenceScreen() {
       return { ...current, schedule };
     });
     setEditing(undefined);
+    toast.done(`${DAY_LABELS[day]} de ${employee.name}, semaine ${week} : c'est enregistré.`);
   }
 
   async function exportExcel({ employees, schedule }: Data) {
@@ -49,8 +55,9 @@ export function ReferenceScreen() {
       // Loaded on demand: most visits do not export.
       const { downloadSchedule } = await import("./excel");
       await downloadSchedule(employees, schedule);
-    } catch {
-      setError("L'export Excel a échoué. Réessayez.");
+      toast.done("Le fichier Excel est téléchargé.");
+    } catch (cause) {
+      reportFailure("Le fichier Excel n'a pas pu être créé.", cause);
     }
   }
 
@@ -77,8 +84,8 @@ export function ReferenceScreen() {
         </button>
       </header>
 
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p>Chargement du planning…</p>}
+      {error && <Problem title="Impossible d'afficher le planning" detail={error} onRetry={load} />}
+      {!data && !error && <Loading label="Chargement du planning…" />}
       {data?.employees.length === 0 && <p>Aucun employé actif pour le moment.</p>}
       {data && data.employees.length > 0 && (
         <ScheduleTable

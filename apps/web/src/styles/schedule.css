@@ -1,0 +1,154 @@
+.table-scroll {
+  /* Keeps in what is hidden visually: the page would scroll sideways otherwise. */
+  position: relative;
+  overflow-x: auto;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  /* Not `collapse`: collapsed borders scroll away from the sticky column. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+}
+
+thead th {
+  padding: 0.7rem 0.25rem 0.5rem;
+  color: var(--on-night);
+  background: var(--night);
+  font-family: var(--display);
+  font-size: 0.9rem;
+}
+
+tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+
+tbody th {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  font-size: 0.95rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+td {
+  padding: 0;
+  border-left: 1px solid var(--line);
+}
+
+/* A day is two compartments of the pill organiser, and a shift is the capsule in one. */
+.halves,
+.day {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.halves {
+  margin-top: 0.25rem;
+  color: var(--on-night-muted);
+  font: 400 0.7rem var(--text);
+}
+
+.day {
+  width: 100%;
+  min-width: 11rem;
+  min-height: 3.2rem;
+  align-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+button.day:not(:disabled):hover {
+  background: var(--eosin-soft);
+  transform: none;
+}
+
+.day > span {
+  display: grid;
+  align-items: center;
+  min-height: 2.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 2px 4px rgb(3 23 13 / 7%);
+}
+
+.day > .shift {
+  padding: 0.35rem 0.1rem;
+  border-radius: 999px;
+  color: var(--role);
+  background: var(--role-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--role) 32%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.role {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.role.pharmacist {
+  color: var(--pharmacist);
+}
+
+.role.technician {
+  color: var(--technician);
+}
+
+.role.student {
+  color: var(--student);
+}
+
+.role.packer {
+  color: var(--packer);
+}
+
+.total {
+  padding: 0 0.75rem;
+  font: 700 0.85rem var(--display);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.total small {
+  display: block;
+  font: 500 0.7rem var(--text);
+}
+
+.off-contract {
+  color: var(--alert);
+}
+
+.absent {
+  color: var(--muted);
+  background: repeating-linear-gradient(-45deg, var(--surface-2) 0 7px, var(--surface) 7px 14px);
+  text-align: center;
+}
+
+.changed {
+  background: var(--eosin-soft);
+}
+
+.changed .day {
+  background: none;
+}
+
+.day ~ small {
+  display: block;
+  padding: 0 4px 6px;
+  color: var(--muted);
+  text-align: center;
+}

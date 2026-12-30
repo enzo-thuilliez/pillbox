@@ -2,6 +2,7 @@ import { type Backup, backupSchema } from "@pillbox/schema";
 import { type ChangeEvent, useState } from "react";
 import { getBackup, putBackup } from "./api";
 import { formatLongDate } from "./dates";
+import { toast } from "./ui/toast";
 
 /** `.real.json` files are ignored by git: this one holds names (ADR-008). */
 async function download() {
@@ -52,7 +53,7 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
       await download();
       await putBackup(backup);
       setChosen(undefined);
-      setMessage({ role: "status", text: "La sauvegarde est restaurée." });
+      toast.done("La sauvegarde est restaurée.");
       onRestored();
     }, "La restauration a échoué. Vérifiez l'équipe ci-dessus avant de réessayer.");
 
@@ -93,7 +94,15 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(download, "Le téléchargement a échoué. Réessayez.")}
+            onClick={() =>
+              run(async () => {
+                await download();
+                toast.done({
+                  title: "La sauvegarde est téléchargée.",
+                  detail: "Elle contient les vrais noms : gardez-la en lieu sûr.",
+                });
+              }, "Le téléchargement a échoué. Réessayez.")
+            }
           >
             Télécharger une sauvegarde
           </button>

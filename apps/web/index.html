@@ -2,11 +2,63 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#06150e" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <title>Planning – pillbox</title>
+    <!-- Shown until the app draws over it: styled here because nothing else has arrived yet. -->
+    <style>
+      .splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.5rem;
+        color: #cfe9da;
+        background: #06150e;
+        font: 500 1rem system-ui, sans-serif;
+      }
+      .splash path {
+        stroke: #17e07e;
+        stroke-width: 7;
+        stroke-linecap: round;
+        opacity: 0.12;
+        animation: splash-ring 1.6s ease-out infinite;
+        animation-delay: calc(var(--ring) * 0.09s);
+      }
+      @keyframes splash-ring {
+        20% {
+          opacity: 1;
+        }
+        75% {
+          opacity: 0.12;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash path {
+          opacity: 1;
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash">
+        <svg viewBox="0 0 130 130" width="156" height="156" aria-hidden="true">
+          <path style="--ring: 0" d="M65 65h0" />
+          <path style="--ring: 1" d="M55 55h0M65 55h0M75 55h0M55 65h0M75 65h0M55 75h0M65 75h0M75 75h0" />
+          <path style="--ring: 2" d="M45 45h0M55 45h0M65 45h0M75 45h0M85 45h0M45 55h0M85 55h0M45 65h0M85 65h0M45 75h0M85 75h0M45 85h0M55 85h0M65 85h0M75 85h0M85 85h0" />
+          <path style="--ring: 3" d="M45 35h0M55 35h0M65 35h0M75 35h0M85 35h0M35 45h0M95 45h0M35 55h0M95 55h0M35 65h0M95 65h0M35 75h0M95 75h0M35 85h0M95 85h0M45 95h0M55 95h0M65 95h0M75 95h0M85 95h0" />
+          <path style="--ring: 4" d="M45 25h0M55 25h0M65 25h0M75 25h0M85 25h0M25 45h0M105 45h0M25 55h0M105 55h0M25 65h0M105 65h0M25 75h0M105 75h0M25 85h0M105 85h0M45 105h0M55 105h0M65 105h0M75 105h0M85 105h0" />
+          <path style="--ring: 5" d="M45 15h0M55 15h0M65 15h0M75 15h0M85 15h0M15 45h0M115 45h0M15 55h0M115 55h0M15 65h0M115 65h0M15 75h0M115 75h0M15 85h0M115 85h0M45 115h0M55 115h0M65 115h0M75 115h0M85 115h0" />
+          <path style="--ring: 6" d="M45 5h0M55 5h0M65 5h0M75 5h0M85 5h0M5 45h0M125 45h0M5 55h0M125 55h0M5 65h0M125 65h0M5 75h0M125 75h0M5 85h0M125 85h0M45 125h0M55 125h0M65 125h0M75 125h0M85 125h0" />
+        </svg>
+        <p>Ouverture du planning…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

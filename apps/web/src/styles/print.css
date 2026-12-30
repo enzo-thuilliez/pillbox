@@ -22,11 +22,24 @@
   .toaster,
   .demo,
   .panel,
+  .sign,
+  .plan-head,
+  .pager,
+  .day-view,
   .weeks,
   .total small,
   main > [role="alert"],
   button:not(.day) {
     display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  thead .today {
+    color: var(--on-night);
+    background: var(--night);
   }
 
   .table-scroll {
@@ -58,16 +71,15 @@
     padding: 2px;
   }
 
-  .day > span {
+  .slot,
+  .shift {
     min-height: 1.9rem;
   }
 
-  .day > .shift {
-    padding-inline: 0;
-    font-size: 0.54rem;
+  .shift {
+    font-size: 0.6rem;
     letter-spacing: -0.02em;
-    /* Between two shifts of the same half-day. */
-    white-space: normal;
+    animation: none;
   }
 
   .halves {

@@ -1,0 +1,316 @@
+.week-header {
+  gap: 0.5rem 1rem;
+}
+
+.pager {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--night);
+}
+
+.pager button {
+  color: var(--led);
+}
+
+.brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.brief p {
+  margin: 0;
+}
+
+.brief-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.week-badge {
+  font: 700 1.05rem var(--display);
+}
+
+/* Three compartments, filled one after the other. */
+.steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 2px 4px rgb(3 23 13 / 9%);
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 1rem 0.3rem 0.3rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition:
+    background-color var(--calm),
+    color var(--calm);
+}
+
+.steps li > span {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--surface);
+  font: 700 0.75rem var(--display);
+}
+
+.steps [aria-current] {
+  color: var(--on-night);
+  background: var(--night);
+  box-shadow: inset 0 0 0 1.5px var(--cross);
+}
+
+.steps [aria-current] > span,
+.steps .past > span {
+  color: var(--on-led);
+  background: var(--led);
+}
+
+.steps .past {
+  color: var(--cross);
+}
+
+.events {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.brief .event-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+/* Like the label on a box of medicine: a coloured band, then what to know. */
+.event {
+  --kind: var(--cross);
+  --kind-soft: var(--cross-soft);
+
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  animation: drop-in var(--calm) var(--glide);
+}
+
+.event.away,
+.add-absence {
+  --kind: var(--iodine);
+  --kind-soft: var(--iodine-soft);
+}
+
+.event.peak,
+.add-peak {
+  --kind: var(--methylene);
+  --kind-soft: var(--methylene-soft);
+}
+
+.event.swap,
+.add-swap {
+  --kind: var(--gentian);
+  --kind-soft: var(--gentian-soft);
+}
+
+.event.closed,
+.add-closure {
+  --kind: var(--muted);
+  --kind-soft: var(--surface-2);
+}
+
+.event-icon {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 2.75rem;
+  min-height: 3.25rem;
+  border-radius: 999px;
+  color: var(--kind);
+  background: var(--kind-soft);
+}
+
+.event strong {
+  color: var(--kind);
+  font-size: 0.82rem;
+}
+
+.event p {
+  font-size: 0.95rem;
+}
+
+.event button {
+  margin: 0;
+}
+
+.event button.icon-only {
+  min-height: 2.75rem;
+  padding: 0;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.add legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.add button {
+  padding-left: 0.45rem;
+}
+
+.add button .icon {
+  box-sizing: content-box;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  color: var(--kind);
+  background: var(--kind-soft);
+}
+
+.propose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1.5px dashed var(--line);
+}
+
+.propose .primary {
+  min-height: 3.25rem;
+  font-size: 1.05rem;
+}
+
+.option {
+  animation: drop-in var(--calm) var(--glide) backwards;
+}
+
+.option:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.option:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.option.computing {
+  border-style: dashed;
+}
+
+.option.computing [role="status"] {
+  animation: blink 1.6s ease-in-out infinite;
+}
+
+.option .changes {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.changes li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.85rem;
+  font-weight: 600;
+}
+
+.changes .avatar {
+  width: 1.5rem;
+  height: 2.1rem;
+  padding-top: 0.5rem;
+  font-size: 0.7rem;
+}
+
+.changes .tray i {
+  width: 0.8rem;
+  height: 0.75rem;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  padding-block: 3rem;
+  text-align: center;
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+a.button {
+  color: var(--on-led);
+  border-color: var(--led);
+  background: var(--led);
+  text-decoration: none;
+}
+
+@media (width < 40rem) {
+  main > .week-header {
+    flex-wrap: nowrap;
+  }
+
+  .week-header h1 {
+    font-size: 1.2rem;
+  }
+
+  .panel.brief {
+    padding: 1rem;
+  }
+
+  .brief-head,
+  .steps {
+    width: 100%;
+  }
+
+  .steps li {
+    flex: 1;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.4rem 0.3rem 0.25rem;
+    font-size: 0.74rem;
+  }
+
+  .add {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .add button {
+    justify-content: flex-start;
+  }
+
+  .propose .primary {
+    width: 100%;
+  }
+}

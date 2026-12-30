@@ -12,6 +12,7 @@ import "./styles/waiting.css";
 import "./styles/shell.css";
 import "./styles/schedule.css";
 import "./styles/screens.css";
+import "./styles/week.css";
 import "./styles/print.css";
 
 const root = document.getElementById("root");

@@ -3,7 +3,6 @@ import {
   daySchema,
   type Employee,
   type Explanation,
-  holidayOn,
   type Objective,
   objectiveSchema,
   type Peak,
@@ -23,10 +22,6 @@ import {
   addSwap,
   applyOption,
   askOption,
-  deleteAbsence,
-  deleteHours,
-  deletePeak,
-  deleteSwap,
   explainWeek,
   getAbsences,
   getEmployees,
@@ -40,20 +35,23 @@ import {
 } from "./api";
 import { ClosureForm } from "./ClosureForm";
 import { Copilot } from "./Copilot";
-import { addDays, currentMonday, formatLongDate, formatShortDate } from "./dates";
+import { addDays, currentMonday, formatLongDate } from "./dates";
 import { isDemo } from "./demo";
-import { describeAbsence, describePeak, describeSwap } from "./events";
 import { failureDetail, reportFailure } from "./failures";
-import { HOLIDAY_LABELS, OBJECTIVE_LABELS } from "./labels";
-import { formatExtra, NoSchedule } from "./NoSchedule";
+import { OBJECTIVE_LABELS } from "./labels";
+import { NoSchedule } from "./NoSchedule";
 import { OptionCard, type OptionState } from "./OptionCard";
 import { PeakForm } from "./PeakForm";
 import { ScheduleTable } from "./ScheduleTable";
 import { SwapForm } from "./SwapForm";
+import { countChanges } from "./shifts";
 import { useSolverStatus, wakeSolver } from "./solverStatus";
+import { Mark } from "./ui/Capsule";
+import { Icon } from "./ui/Icon";
 import { Problem } from "./ui/Problem";
 import { toast } from "./ui/toast";
 import { Loading, Sign, type Step } from "./ui/Waiting";
+import { type Adding, type Outcome, WeekEvents } from "./WeekEvents";
 
 /** One dated week: who is away, what the solver proposes, what is applied. */
 export function WeekScreen() {
@@ -61,8 +59,8 @@ export function WeekScreen() {
   /** Goes up with each request the copilot saves: the week reloads and proposes schedules. */
   const [requests, setRequests] = useState(0);
 
-  function browse(days: number) {
-    setMonday(addDays(monday, days));
+  function show(week: string) {
+    setMonday(week);
     setRequests(0);
   }
 
@@ -77,14 +75,31 @@ export function WeekScreen() {
           }}
         />
       )}
-      <header>
+      <header className="week-header">
         <h1>Semaine du {formatLongDate(monday)}</h1>
-        <button type="button" onClick={() => browse(-7)}>
-          Semaine précédente
-        </button>
-        <button type="button" onClick={() => browse(7)}>
-          Semaine suivante
-        </button>
+        {monday !== currentMonday() && (
+          <button type="button" className="quiet" onClick={() => show(currentMonday())}>
+            Cette semaine
+          </button>
+        )}
+        <div className="pager">
+          <button
+            type="button"
+            className="quiet icon-only"
+            aria-label="Semaine précédente"
+            onClick={() => show(addDays(monday, -7))}
+          >
+            <Icon name="left" />
+          </button>
+          <button
+            type="button"
+            className="quiet icon-only"
+            aria-label="Semaine suivante"
+            onClick={() => show(addDays(monday, 7))}
+          >
+            <Icon name="right" />
+          </button>
+        </div>
       </header>
       {/* The key drops the options of the week one leaves. */}
       <DatedWeek key={`${monday} ${requests}`} monday={monday} proposeAtOnce={requests > 0} />
@@ -103,14 +118,6 @@ interface Data {
 interface Blockers {
   explanation: Explanation;
   rules: Rule[];
-}
-
-/** What the user reads once a change is made, or could not be. */
-interface Outcome {
-  done: string;
-  failed: string;
-  /** Puts back what was just removed. */
-  undo?: () => Promise<unknown>;
 }
 
 /** What the solver never gives up on, to read while it works. */
@@ -134,16 +141,33 @@ function stepOf(objective: Objective, option: OptionState | undefined, asleep: b
   return { label: OBJECTIVE_LABELS[objective], state };
 }
 
-/** What to send to create an item again. */
-function withoutId<Item extends { id: string }>({ id: _, ...rest }: Item) {
-  return rest;
+const STEPS = ["Signaler", "Comparer", "Appliquer"];
+
+/** Where the user is, as capsules that fill up. `current` past the last one: all done. */
+function Steps({ current }: { current: number }) {
+  return (
+    <ol className="steps" aria-label="Étapes">
+      {STEPS.map((step, index) => (
+        <li
+          key={step}
+          className={index < current ? "past" : undefined}
+          aria-current={index === current ? "step" : undefined}
+        >
+          <span aria-hidden="true">
+            {index < current ? <Icon name="check" size={16} /> : index + 1}
+          </span>
+          {step}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: boolean }) {
   const [data, setData] = useState<Data>();
   const [cycleMissing, setCycleMissing] = useState(false);
   const [error, setError] = useState<string>();
-  const [adding, setAdding] = useState<"absence" | "peak" | "swap" | "closure">();
+  const [adding, setAdding] = useState<Adding>();
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<Partial<Record<Objective, OptionState>>>({});
   const [rules, setRules] = useState<Rule[]>([]);
@@ -323,229 +347,48 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
 
   const { employees, plan } = data;
   const nameOf = (id: string) => employees.find((employee) => employee.id === id)?.name;
-  const absences = data.absences.filter(
-    ({ employee_id, start_date, end_date }) =>
-      nameOf(employee_id) && start_date <= addDays(monday, 5) && end_date >= monday,
-  );
-  const inWeek = (date: string) => date >= monday && date <= addDays(monday, 5);
-  const peaks = data.peaks.filter(({ date }) => inWeek(date));
-  const swaps = data.swaps.filter(
-    (swap) =>
-      nameOf(swap.employee_id) &&
-      nameOf(swap.other_employee_id) &&
-      (inWeek(swap.date) || inWeek(swap.other_date)),
-  );
-  // Closed days, and the public holidays the user opened.
-  const specialDays = daySchema.options.flatMap((day, index) => {
-    const date = addDays(monday, index);
-    const holiday = holidayOn(date);
-    const closed = plan.closed_days.includes(day);
-    return closed || holiday ? { day, date, holiday, closed } : [];
-  });
-  const extra = Object.entries(plan.extra_hours).filter(([id]) => nameOf(id));
   // Packers have fixed hours: the solver does not place them.
   const swappable = employees.filter(({ role }) => role !== "packer");
   const choice = selected && options[selected];
   const proposed = typeof choice === "object" ? choice.schedule : null;
+  const sameAsNow = proposed && countChanges(plan.schedule, proposed, plan.absent_days).days === 0;
 
   return (
     <>
-      <section className="panel">
-        <p>
-          <strong>Semaine {plan.week}</strong>
-          {plan.applied && ", planning modifié pour cette semaine"}
-        </p>
-        {specialDays.length > 0 && (
-          <>
-            <h2>Jours fériés et fermetures</h2>
-            <ul>
-              {specialDays.map(({ day, date, holiday, closed }) => (
-                <li key={day}>
-                  {formatShortDate(date)}
-                  {holiday && `, ${HOLIDAY_LABELS[holiday]}`} : {closed ? "fermé" : "ouvert"}
-                  <button
-                    type="button"
-                    aria-label={`${closed ? "Ouvrir" : "Fermer"} le ${formatShortDate(date)}`}
-                    disabled={busy}
-                    onClick={() =>
-                      change(() => putDayStatus(monday, day, !closed), {
-                        done: `Le ${formatShortDate(date)} est ${closed ? "ouvert" : "fermé"}.`,
-                        failed: "Le jour n'a pas changé.",
-                        undo: () => putDayStatus(monday, day, closed),
-                      })
-                    }
-                  >
-                    {closed ? "Ouvrir" : "Fermer"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <h2>Absences</h2>
-        {absences.length === 0 ? (
-          <p>Personne n'est absent cette semaine.</p>
-        ) : (
-          <ul>
-            {absences.map((absence) => (
-              <li key={absence.id}>
-                {describeAbsence(absence, nameOf(absence.employee_id))}
-                <button
-                  type="button"
-                  aria-label={`Supprimer l'absence de ${nameOf(absence.employee_id)}`}
-                  disabled={busy}
-                  onClick={() =>
-                    change(() => deleteAbsence(absence.id), {
-                      done: `L'absence de ${nameOf(absence.employee_id)} est supprimée.`,
-                      failed: "L'absence n'est pas supprimée.",
-                      undo: () => addAbsence(withoutId(absence)),
-                    })
-                  }
-                >
-                  Supprimer
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {peaks.length > 0 && (
-          <>
-            <h2>Renforts</h2>
-            <ul>
-              {peaks.map((peak) => (
-                <li key={peak.id}>
-                  {describePeak(peak)}
-                  <button
-                    type="button"
-                    aria-label={`Supprimer le renfort ${describePeak(peak)}`}
-                    disabled={busy}
-                    onClick={() =>
-                      change(() => deletePeak(peak.id), {
-                        done: "Le renfort est supprimé.",
-                        failed: "Le renfort n'est pas supprimé.",
-                        undo: () => addPeak(withoutId(peak)),
-                      })
-                    }
-                  >
-                    Supprimer
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {extra.length > 0 && (
-          <>
-            <h2>Heures acceptées cette semaine</h2>
-            <ul>
-              {extra.map(([id, hours]) => (
-                <li key={id}>
-                  {nameOf(id)} : {formatExtra(hours)}
-                  <button
-                    type="button"
-                    aria-label={`Supprimer les heures acceptées de ${nameOf(id)}`}
-                    disabled={busy}
-                    onClick={() =>
-                      change(() => deleteHours(monday, id), {
-                        done: `Les heures acceptées de ${nameOf(id)} sont supprimées.`,
-                        failed: "Les heures ne sont pas supprimées.",
-                      })
-                    }
-                  >
-                    Supprimer
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {swaps.length > 0 && (
-          <>
-            <h2>Échanges</h2>
-            <ul>
-              {swaps.map((swap) => (
-                <li key={swap.id}>
-                  {describeSwap(swap, nameOf)}
-                  <button
-                    type="button"
-                    aria-label={`Supprimer l'échange ${describeSwap(swap, nameOf)}`}
-                    disabled={busy}
-                    onClick={() =>
-                      change(() => deleteSwap(swap.id), {
-                        done: "L'échange est supprimé.",
-                        failed: "L'échange n'est pas supprimé.",
-                        undo: () => addSwap(withoutId(swap)),
-                      })
-                    }
-                  >
-                    Supprimer
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <div className="row">
-          <button
-            type="button"
-            disabled={busy || employees.length === 0}
-            onClick={() => setAdding("absence")}
-          >
-            Ajouter une absence
-          </button>
-          <button
-            type="button"
-            disabled={busy || employees.length === 0}
-            onClick={() => setAdding("peak")}
-          >
-            Ajouter un renfort
-          </button>
-          <button
-            type="button"
-            disabled={busy || swappable.length < 2}
-            onClick={() => setAdding("swap")}
-          >
-            Ajouter un échange
-          </button>
-          <button
-            type="button"
-            disabled={busy || plan.closed_days.length === daySchema.options.length}
-            onClick={() => setAdding("closure")}
-          >
-            Fermer un jour
-          </button>
+      <section className="panel brief" aria-label="La semaine en bref">
+        <div className="brief-head">
+          <p>
+            <strong className="week-badge">Semaine {plan.week}</strong>
+            {plan.applied && (
+              <span className="badge mandatory">planning modifié pour cette semaine</span>
+            )}
+          </p>
+          <Steps current={Object.keys(options).length > 0 ? 1 : plan.applied ? 3 : 0} />
+        </div>
+        <WeekEvents
+          {...data}
+          monday={monday}
+          busy={busy}
+          canAdd={{
+            absence: employees.length > 0,
+            peak: employees.length > 0,
+            swap: swappable.length > 1,
+            closure: plan.closed_days.length < daySchema.options.length,
+          }}
+          onAdd={setAdding}
+          onChange={change}
+        />
+        <div className="propose">
           <button
             type="button"
             className="primary"
             disabled={busy || employees.length === 0}
             onClick={propose}
           >
+            <Icon name="spark" size={20} />
             Proposer des plannings
           </button>
-          <button type="button" disabled={busy || employees.length === 0} onClick={print}>
-            Imprimer
-          </button>
-          <button
-            type="button"
-            disabled={busy || employees.length === 0}
-            onClick={() => exportExcel(data)}
-          >
-            Exporter en Excel
-          </button>
-          {plan.applied && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                change(() => undoWeek(monday), {
-                  done: "Le planning précédent est de retour.",
-                  failed: "Le planning n'a pas changé.",
-                })
-              }
-            >
-              Annuler la dernière modification
-            </button>
-          )}
+          <p className="hint">Trois plannings à comparer. Rien ne change avant votre choix.</p>
         </div>
       </section>
 
@@ -572,6 +415,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
               objective={objective}
               option={options[objective] ?? "loading"}
               plan={plan}
+              employees={employees}
               rules={rules}
               nameOf={nameOf}
               selected={selected === objective}
@@ -610,19 +454,80 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
       )}
 
       {employees.length === 0 ? (
-        <p>Aucun employé actif pour le moment.</p>
+        <section className="panel empty-state">
+          <Mark size={72} />
+          <h2>Le pilulier est vide</h2>
+          <p>Aucun employé actif pour le moment. Commencez par ajouter votre équipe.</p>
+          <a className="button primary" href="#equipe">
+            Ajouter l'équipe
+          </a>
+        </section>
       ) : (
-        <ScheduleTable
-          employees={employees}
-          schedule={proposed ?? plan.schedule}
-          before={proposed ? plan.schedule : undefined}
-          week={plan.week}
-          monday={monday}
-          closedDays={plan.closed_days}
-          absentDays={plan.absent_days}
-          absentHours={plan.absent_hours}
-          extraHours={plan.extra_hours}
-        />
+        <section aria-label="Planning">
+          <div className={proposed ? "plan-head preview" : "plan-head"}>
+            <div>
+              <h2>
+                {proposed && selected ? `Aperçu : ${OBJECTIVE_LABELS[selected]}` : "Planning"}
+              </h2>
+              <p className="hint">
+                {proposed
+                  ? sameAsNow
+                    ? "Identique au planning actuel : il convient déjà."
+                    : "En rose, ce qui changerait. Rien n'est encore appliqué."
+                  : plan.applied
+                    ? "Le planning choisi pour cette semaine."
+                    : "Le planning de référence, sans les absences."}
+              </p>
+            </div>
+            <div className="row">
+              {proposed && (
+                <button type="button" className="small" onClick={() => setSelected(undefined)}>
+                  Revenir au planning actuel
+                </button>
+              )}
+              {plan.applied && (
+                <button
+                  type="button"
+                  className="small"
+                  disabled={busy}
+                  onClick={() =>
+                    change(() => undoWeek(monday), {
+                      done: "Le planning précédent est de retour.",
+                      failed: "Le planning n'a pas changé.",
+                    })
+                  }
+                >
+                  <Icon name="undo" size={18} />
+                  Annuler la dernière modification
+                </button>
+              )}
+              <button type="button" className="small" disabled={busy} onClick={print}>
+                <Icon name="print" size={18} />
+                Imprimer
+              </button>
+              <button
+                type="button"
+                className="small"
+                disabled={busy}
+                onClick={() => exportExcel(data)}
+              >
+                <Icon name="download" size={18} />
+                Exporter en Excel
+              </button>
+            </div>
+          </div>
+          <ScheduleTable
+            employees={employees}
+            schedule={proposed ?? plan.schedule}
+            before={proposed ? plan.schedule : undefined}
+            week={plan.week}
+            monday={monday}
+            closedDays={plan.closed_days}
+            absentDays={plan.absent_days}
+            absentHours={plan.absent_hours}
+            extraHours={plan.extra_hours}
+          />
+        </section>
       )}
       {adding === "absence" && (
         <AbsenceForm

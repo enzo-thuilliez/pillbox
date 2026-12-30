@@ -6,6 +6,7 @@ import { TeamScreen } from "./TeamScreen";
 import { Background } from "./ui/Background";
 import { Mark } from "./ui/Capsule";
 import { Icon, type IconName } from "./ui/Icon";
+import { Toaster } from "./ui/Toaster";
 import { WeekScreen } from "./WeekScreen";
 
 interface Screen {
@@ -73,6 +74,7 @@ export function App() {
         </p>
       )}
       <main>{current && <current.Screen />}</main>
+      <Toaster />
     </>
   );
 }

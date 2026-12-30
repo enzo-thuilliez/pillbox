@@ -2,6 +2,7 @@ import type { Backup } from "@pillbox/schema";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BackupPanel } from "./BackupPanel";
+import { Toaster } from "./ui/Toaster";
 
 const backup: Backup = {
   version: 1,
@@ -49,7 +50,12 @@ const choose = (content: string) =>
   });
 
 test("restoring asks first, and keeps a copy of the current data", async () => {
-  render(<BackupPanel onRestored={onRestored} />);
+  render(
+    <>
+      <BackupPanel onRestored={onRestored} />
+      <Toaster />
+    </>,
+  );
   choose(JSON.stringify(backup));
   const confirm = await screen.findByRole("button", { name: "Remplacer toutes les données" });
   expect(screen.getByRole("alert").textContent).toMatch(/9 mars 2026 \(1 personne, 0 règle/);

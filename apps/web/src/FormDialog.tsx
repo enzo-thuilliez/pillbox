@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { failureDetail } from "./failures";
 
 interface Props {
   title: string;
@@ -22,8 +23,8 @@ export function FormDialog({ title, onSubmit, onClose, children }: Props) {
     setSaving(true);
     try {
       setError(await onSubmit(new FormData(event.currentTarget)));
-    } catch {
-      setError("L'enregistrement a échoué. Réessayez.");
+    } catch (cause) {
+      setError(`Ce n'est pas enregistré. ${failureDetail(cause)}`);
     }
     setSaving(false);
   }
@@ -39,7 +40,7 @@ export function FormDialog({ title, onSubmit, onClose, children }: Props) {
             Annuler
           </button>
           <button type="submit" className="primary" disabled={saving}>
-            Enregistrer
+            {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </form>

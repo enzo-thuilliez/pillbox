@@ -8,8 +8,11 @@ import { useCallback, useEffect, useState } from "react";
 import { addEmployee, getEmployees, putEmployee } from "./api";
 import { BackupPanel } from "./BackupPanel";
 import { FormDialog } from "./FormDialog";
+import { failureDetail } from "./failures";
 import { ROLE_LABELS } from "./labels";
 import { formatHours } from "./shifts";
+import { Problem } from "./ui/Problem";
+import { toast } from "./ui/toast";
 
 /** Who works in the pharmacy. People who left stay listed: their past weeks still name them. */
 export function TeamScreen() {
@@ -18,9 +21,10 @@ export function TeamScreen() {
   const [editing, setEditing] = useState<Employee | "new">();
 
   const load = useCallback(() => {
+    setError(undefined);
     getEmployees()
       .then(setEmployees)
-      .catch(() => setError("Impossible de charger l'équipe. Rechargez la page pour réessayer."));
+      .catch((cause) => setError(failureDetail(cause)));
   }, []);
   useEffect(load, [load]);
 
@@ -35,6 +39,14 @@ export function TeamScreen() {
         : [...current, saved],
     );
     setEditing(undefined);
+    toast.done(
+      editing === "new"
+        ? {
+            title: `${saved.name} rejoint l'équipe.`,
+            detail: "Ajoutez ses horaires dans le planning de référence.",
+          }
+        : `La fiche de ${saved.name} est à jour.`,
+    );
   }
 
   const active = employees?.filter((employee) => employee.active) ?? [];
@@ -53,7 +65,7 @@ export function TeamScreen() {
           Ajouter une personne
         </button>
       </header>
-      {error && <p role="alert">{error}</p>}
+      {error && <Problem title="Impossible d'afficher l'équipe" detail={error} onRetry={load} />}
       {!employees && !error && <p>Chargement de l'équipe…</p>}
       {employees && active.length === 0 && <p>Personne dans l'équipe pour le moment.</p>}
       {active.length > 0 && <EmployeeTable employees={active} onEdit={setEditing} />}

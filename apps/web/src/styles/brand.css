@@ -33,8 +33,27 @@
   stroke-linecap: round;
 }
 
-.cross.alert path {
-  stroke: var(--alert);
+.cross.out path {
+  stroke: var(--muted);
+  opacity: 0.35;
+}
+
+/* One ring still tries to come back on. */
+.cross.out path:nth-child(3) {
+  stroke: var(--led);
+  animation: flicker 3.2s steps(1) infinite;
+}
+
+@keyframes flicker {
+  8%,
+  14% {
+    opacity: 1;
+  }
+
+  11%,
+  20% {
+    opacity: 0.2;
+  }
 }
 
 .cross.live path {

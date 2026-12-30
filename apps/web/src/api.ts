@@ -24,7 +24,10 @@ import type {
   WeekPlan,
 } from "@pillbox/schema";
 
-/** The API refused or failed; `code` is its `error` field, e.g. `cycle_not_set`. */
+/**
+ * The API refused or failed; `code` is its `error` field, e.g. `cycle_not_set`. Without an answer,
+ * it is `offline` or `unreachable`.
+ */
 export class ApiError extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -38,6 +41,8 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
+  }).catch(() => {
+    throw new ApiError(navigator.onLine ? "unreachable" : "offline");
   });
   if (!response.ok) {
     const answer: { error?: string } = await response.json().catch(() => ({}));

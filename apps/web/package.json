@@ -10,6 +10,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/doto": "^6.0.0",
+    "@fontsource-variable/onest": "^6.0.1",
+    "@fontsource-variable/unbounded": "^6.0.1",
     "@pillbox/schema": "^0.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

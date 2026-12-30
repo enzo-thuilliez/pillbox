@@ -7,9 +7,13 @@ import {
 } from "@pillbox/schema";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addRule, deleteRule, getEmployees, getRules, putRule } from "./api";
+import { failureDetail, reportFailure } from "./failures";
 import { PRIORITY_LABELS } from "./labels";
 import { RuleForm } from "./RuleForm";
 import { describeConflict, describeRule } from "./rules";
+import { Problem } from "./ui/Problem";
+import { toast } from "./ui/toast";
+import { Loading } from "./ui/Waiting";
 
 /** What the solver must respect, or should try to, for each person. */
 export function RulesScreen() {
@@ -21,8 +25,9 @@ export function RulesScreen() {
     try {
       const [employees, rules] = await Promise.all([getEmployees(), getRules()]);
       setData({ employees: employees.filter(({ active }) => active), rules });
-    } catch {
-      setError("Impossible de charger les règles. Rechargez la page pour réessayer.");
+      setError(undefined);
+    } catch (cause) {
+      setError(failureDetail(cause));
     }
   }, []);
 
@@ -30,13 +35,36 @@ export function RulesScreen() {
     load();
   }, [load]);
 
-  async function change(action: () => Promise<unknown>) {
-    setError(undefined);
+  async function toggle({ id, ...rule }: Rule) {
     try {
-      await action();
+      await putRule(id, { ...rule, active: !rule.active });
       await load();
-    } catch {
-      setError("L'opération a échoué. Réessayez.");
+      toast.done(rule.active ? "La règle ne s'applique plus." : "La règle s'applique de nouveau.");
+    } catch (cause) {
+      reportFailure("La règle n'a pas changé.", cause);
+    }
+  }
+
+  async function remove({ id, ...rule }: Rule) {
+    const restore = async () => {
+      try {
+        await addRule(rule);
+        await load();
+        toast.done("La règle est de retour.");
+      } catch (cause) {
+        reportFailure("La règle n'a pas pu être remise.", cause);
+      }
+    };
+    try {
+      await deleteRule(id);
+      await load();
+      toast.done({
+        title: "Règle supprimée.",
+        detail: describeRule({ id, ...rule } as Rule),
+        action: { label: "Annuler la suppression", run: restore },
+      });
+    } catch (cause) {
+      reportFailure("La règle n'est pas supprimée.", cause);
     }
   }
 
@@ -44,6 +72,7 @@ export function RulesScreen() {
     await (editing?.rule ? putRule(editing.rule.id, input) : addRule(input));
     setEditing(undefined);
     await load();
+    toast.done("La règle est enregistrée.");
   }
 
   const conflicts = useMemo(() => (data ? findConflicts(data.employees, data.rules) : []), [data]);
@@ -68,8 +97,8 @@ export function RulesScreen() {
       <p className="hint">
         Une règle obligatoire est toujours respectée. Les autres le sont autant que possible.
       </p>
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p>Chargement des règles…</p>}
+      {error && <Problem title="Impossible d'afficher les règles" detail={error} onRetry={load} />}
+      {!data && !error && <Loading label="Chargement des règles…" />}
       {data?.employees.length === 0 && <p>Ajoutez d'abord des personnes à l'équipe.</p>}
       {conflicts.length > 0 && (
         <section className="panel" aria-label="Règles contradictoires">
@@ -106,11 +135,8 @@ export function RulesScreen() {
                     key={rule.id}
                     rule={rule}
                     onEdit={() => setEditing({ employee, rule })}
-                    onToggle={() => {
-                      const { id, ...input } = rule;
-                      change(() => putRule(id, { ...input, active: !rule.active }));
-                    }}
-                    onDelete={() => change(() => deleteRule(rule.id))}
+                    onToggle={() => toggle(rule)}
+                    onDelete={() => remove(rule)}
                   />
                 ))}
               </ul>
@@ -157,11 +183,7 @@ function RuleItem({ rule, onEdit, onToggle, onDelete }: ItemProps) {
         >
           {rule.active ? "Désactiver" : "Réactiver"}
         </button>
-        <button
-          type="button"
-          aria-label={`Supprimer : ${sentence}`}
-          onClick={() => window.confirm(`Supprimer cette règle ?\n\n${sentence}`) && onDelete()}
-        >
+        <button type="button" aria-label={`Supprimer : ${sentence}`} onClick={onDelete}>
           Supprimer
         </button>
       </span>

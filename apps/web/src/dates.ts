@@ -9,10 +9,11 @@ export const addDays = (date: string, days: number) => {
 /** The Monday of the week that plans this date: a Sunday, closed, leads to the next week. */
 export const mondayOf = (date: string) => addDays(date, 1 - new Date(date).getUTCDay());
 
-export function currentMonday(now = new Date()): string {
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  return mondayOf(today.toISOString().slice(0, 10));
-}
+/** The date on the user's clock. */
+export const today = (now = new Date()) =>
+  new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
+
+export const currentMonday = (now = new Date()) => mondayOf(today(now));
 
 const format = (options: Intl.DateTimeFormatOptions) => {
   const formatter = new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "UTC" });

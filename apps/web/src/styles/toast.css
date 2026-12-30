@@ -1,0 +1,150 @@
+.toaster {
+  position: fixed;
+  inset: auto 1.25rem 1.25rem auto;
+  display: grid;
+  gap: 0.75rem;
+  width: min(25rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: inherit;
+  background: none;
+  pointer-events: none;
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.9rem 0.6rem 0.9rem 1rem;
+  border-radius: var(--round-l);
+  color: var(--on-night);
+  background: var(--night);
+  box-shadow: var(--shadow-high);
+  pointer-events: auto;
+  animation: toast-in 420ms var(--spring) both;
+}
+
+.toast.failure {
+  border: 2px solid #ff9f8a;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(3rem) scale(0.94);
+  }
+}
+
+/* A capsule that empties as the message is about to leave. */
+.toast-capsule {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  width: 2rem;
+  height: 3.1rem;
+  border-radius: 999px;
+  color: var(--on-led);
+  background: #cfeedd;
+}
+
+.toast-capsule i {
+  position: absolute;
+  inset: 0;
+  background: var(--led);
+  transform-origin: bottom;
+  animation: empty linear forwards;
+}
+
+.failure .toast-capsule {
+  background: #ff9f8a;
+}
+
+.toast-capsule .icon {
+  position: relative;
+}
+
+.done .toast-capsule path {
+  stroke-dasharray: 30;
+  animation: draw 420ms 160ms var(--glide) backwards;
+}
+
+@keyframes empty {
+  to {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 30;
+  }
+}
+
+.toast-text {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  padding-top: 0.3rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.toast-text strong {
+  font-size: 1rem;
+}
+
+.toast-text span {
+  color: var(--on-night-muted);
+}
+
+.toast-text .small {
+  margin-top: 0.25rem;
+  border-color: var(--led);
+  color: var(--led);
+  background: none;
+}
+
+.toast .icon-only {
+  color: var(--on-night-muted);
+}
+
+.toast :focus-visible {
+  outline-color: var(--led);
+}
+
+.problem {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 2.5rem 1.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  color: var(--ink);
+  background: var(--surface);
+  text-align: center;
+}
+
+.problem p {
+  color: var(--muted);
+}
+
+@media (width < 60rem) {
+  /* Above the tab bar. */
+  .toaster {
+    inset: auto 1rem calc(5.25rem + env(safe-area-inset-bottom)) 1rem;
+    width: auto;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(2rem) scale(0.94);
+    }
+  }
+}

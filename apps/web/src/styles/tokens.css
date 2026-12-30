@@ -1,0 +1,73 @@
+/* The palette of the pharmacy. Use these names everywhere: no colour is written elsewhere. */
+:root {
+  color-scheme: light dark;
+
+  /* The green cross, the same in both themes */
+  --led: #17e07e;
+  --led-bright: #62f3ab;
+  --on-led: #03170d;
+  --night: #06150e;
+  --night-2: #0f2c1f;
+  --on-night: #eaf6ef;
+  --on-night-muted: #9cc0ad;
+  /* Drawn on a canvas, which does not read light-dark(). */
+  --led-wall-light: #0fb967;
+  --led-wall-dark: #17e07e;
+  --led-off-light: rgb(9 74 46 / 13%);
+  --led-off-dark: rgb(120 255 190 / 9%);
+
+  /* Surfaces and text */
+  --ground: light-dark(#ecf2ee, #030b07);
+  --surface: light-dark(#fff, #0b1f16);
+  --surface-2: light-dark(#f2f7f4, #12291e);
+  --line: light-dark(#cbdad1, #234636);
+  --ink: light-dark(#0b1f15, #eaf6ef);
+  --muted: light-dark(#4c6156, #9fbbac);
+
+  /* The tinctures of the dispensary. One per role, always with the role written next to it. */
+  --cross: light-dark(#08693f, #4fe39b);
+  --cross-soft: light-dark(#cdf3de, #0f4630);
+  --methylene: light-dark(#1d47b8, #a3bdff);
+  --methylene-soft: light-dark(#dee6fd, #1c3064);
+  --iodine: light-dark(#8a4300, #ffb573);
+  --iodine-soft: light-dark(#ffe5c9, #4c2b0a);
+  --gentian: light-dark(#6a2ba6, #d3acff);
+  --gentian-soft: light-dark(#efe0fc, #41206a);
+
+  /* Eosin is what a laboratory uses to reveal: here, what changes. */
+  --eosin: light-dark(#b01657, #ff9dc3);
+  --eosin-soft: light-dark(#ffe1ed, #551534);
+  --eosin-vivid: #f23f83;
+
+  /* Red antiseptic, for what goes wrong */
+  --alert: light-dark(#b22710, #ff9f8a);
+  --alert-soft: light-dark(#ffe2da, #50190d);
+
+  --pharmacist: var(--cross);
+  --pharmacist-soft: var(--cross-soft);
+  --technician: var(--methylene);
+  --technician-soft: var(--methylene-soft);
+  --student: var(--iodine);
+  --student-soft: var(--iodine-soft);
+  --packer: var(--gentian);
+  --packer-soft: var(--gentian-soft);
+
+  /* Shape: capsules, and compartments with moulded corners */
+  --round-s: 12px;
+  --round: 18px;
+  --round-l: 26px;
+
+  /* Movement */
+  --quick: 140ms;
+  --calm: 320ms;
+  --spring: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --shadow: 0 1px 2px rgb(3 23 13 / 8%), 0 10px 28px -14px rgb(3 23 13 / 30%);
+  --shadow-high: 0 24px 60px -16px rgb(2 10 6 / 55%);
+
+  --display: "Unbounded Variable", system-ui, sans-serif;
+  --text: "Onest Variable", system-ui, sans-serif;
+  /* Figures on a sign: a time that runs, a count. Never for sentences. */
+  --dots: "Doto Variable", ui-monospace, monospace;
+}

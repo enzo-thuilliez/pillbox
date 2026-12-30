@@ -1,0 +1,220 @@
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--on-night-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.lamp i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--led);
+}
+
+.lamp.ready i {
+  box-shadow: 0 0 10px var(--led);
+}
+
+.lamp.waking i {
+  animation: blink 1.2s ease-in-out infinite;
+}
+
+.lamp.silent i {
+  background: #ff9f8a;
+}
+
+.lamp button {
+  color: var(--on-night);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.loading {
+  /* A quick answer shows no placeholder at all. */
+  animation: fade-in var(--calm) 180ms backwards;
+}
+
+.loading p {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.loading-box {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.6rem;
+  padding: 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+}
+
+.loading-box i {
+  position: relative;
+  height: 2.6rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 2px 4px rgb(3 23 13 / 7%);
+}
+
+.loading-box i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cross-soft) 50%, var(--line) 50%);
+  animation: drop 2.4s var(--glide) infinite backwards;
+  animation-delay: calc(var(--at) * 90ms);
+}
+
+@keyframes drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-110%);
+  }
+
+  25%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.sign {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1.25rem 2.25rem;
+  margin-bottom: 1.25rem;
+  padding: 1.75rem 2.25rem;
+  overflow: hidden;
+  border-radius: var(--round-l);
+  color: var(--on-night);
+  background: var(--night);
+  box-shadow: var(--shadow-high);
+  animation: dialog-in var(--calm) var(--glide);
+}
+
+.sign-text {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sign p {
+  color: var(--on-night-muted);
+}
+
+.sign ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sign li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.9rem 0.35rem 0.5rem;
+  border-radius: 999px;
+  background: var(--night-2);
+  font-weight: 600;
+}
+
+.sign li span {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--on-night-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.sign li i {
+  width: 1.5rem;
+  height: 0.8rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--led) 50%, #fff 50%);
+}
+
+.sign li.running i {
+  animation: tumble 1.1s linear infinite;
+}
+
+.sign li.failed i {
+  background: #ff9f8a;
+}
+
+@keyframes tumble {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.sign .sign-fact {
+  color: var(--led);
+  font-weight: 550;
+  animation: fact 500ms var(--glide);
+}
+
+@keyframes fact {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+.sign-clock {
+  color: var(--led);
+  font: 900 clamp(2.5rem, 6vw, 4.5rem) / 1 var(--dots);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgb(23 224 126 / 45%);
+}
+
+@media (width < 48rem) {
+  .sign {
+    grid-template-columns: auto 1fr;
+    padding: 1.25rem;
+  }
+
+  .sign .cross {
+    width: 76px;
+    height: 76px;
+  }
+
+  .sign li {
+    width: 100%;
+    font-size: 0.9rem;
+  }
+
+  .sign-text {
+    grid-column: 1 / -1;
+  }
+
+  .sign-clock {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .loading-box {
+    gap: 0.35rem;
+    padding: 0.75rem;
+  }
+}

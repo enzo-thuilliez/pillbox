@@ -1,13 +1,17 @@
 import {
+  type Employee,
   type Objective,
   type Option,
   prioritySchema,
   type Rule,
   type WeekPlan,
 } from "@pillbox/schema";
-import { OBJECTIVE_LABELS, PRIORITY_LABELS } from "./labels";
+import { OBJECTIVE_HINTS, OBJECTIVE_LABELS, PRIORITY_LABELS } from "./labels";
 import { describeRule, listDays } from "./rules";
 import { countChanges } from "./shifts";
+import { trayOf } from "./trays";
+import { Avatar, Tray } from "./ui/Capsule";
+import { Icon } from "./ui/Icon";
 
 export type OptionState = Option | "loading" | "failed";
 
@@ -15,6 +19,7 @@ interface Props {
   objective: Objective;
   option: OptionState;
   plan: WeekPlan;
+  employees: Employee[];
   /** The rules the option was computed with. */
   rules: Rule[];
   nameOf: (id: string) => string | undefined;
@@ -91,20 +96,56 @@ function UnmetPreferences({
   );
 }
 
+/** Whose week changes, and when: one small pill box per person. */
+function Changes({
+  option,
+  plan,
+  employees,
+}: { option: Option } & Pick<Props, "plan" | "employees">) {
+  if (!option.schedule) return null;
+  const week = {
+    schedule: option.schedule,
+    before: plan.schedule,
+    closedDays: plan.closed_days,
+    absentDays: plan.absent_days,
+  };
+  const changed = employees
+    .map((employee) => ({ employee, days: trayOf(week, employee.id) }))
+    .filter(({ days }) => days.flat().includes("changed"));
+  if (changed.length === 0) return null;
+  return (
+    <ul className="changes" aria-label="Personnes concernées">
+      {changed.map(({ employee: { id, name, role }, days }) => (
+        <li key={id}>
+          <Avatar name={name} role={role} />
+          <span>{name}</span>
+          <Tray days={days} role={role} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function OptionCard(props: Props) {
-  const { objective, option, plan, rules, nameOf, selected, busy, onSelect, onApply } = props;
+  const { objective, option, plan, employees, rules, nameOf } = props;
+  const { selected, busy, onSelect, onApply } = props;
   const label = OBJECTIVE_LABELS[objective];
   const available = typeof option === "object" && option.schedule !== null;
   return (
-    <article className={selected ? "panel option selected" : "panel option"}>
+    <article
+      className={`panel option${selected ? " selected" : ""}${option === "loading" ? " computing" : ""}`}
+    >
       <h2>{label}</h2>
+      <p className="hint">{OBJECTIVE_HINTS[objective]}</p>
       <p role="status">{summary(option, plan)}</p>
+      {available && <Changes option={option} plan={plan} employees={employees} />}
       {available && (
         <UnmetPreferences unmet={option.unmet_preferences} rules={rules} nameOf={nameOf} />
       )}
       {available && (
         <div className="row">
           <button type="button" aria-pressed={selected} onClick={onSelect}>
+            {selected && <Icon name="check" size={18} />}
             {selected ? "Affiché" : "Voir"}
             <span className="visually-hidden"> : {label}</span>
           </button>

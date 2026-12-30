@@ -14,9 +14,17 @@ interface Wave {
   size: number;
   /** How far it will go. */
   reach: number;
+  /** In LEDs per second. */
+  speed?: number;
 }
 
 let busy = 0;
+let flashes = 0;
+
+/** One large cross across the wall: something worth it just worked. */
+export function flashWall() {
+  flashes++;
+}
 
 /** While something is being computed, the wall comes alive. Returns how to calm it down. */
 export function wakeWall(): () => void {
@@ -125,7 +133,13 @@ export function startWall(canvas: HTMLCanvasElement): () => void {
     last = now;
     // After a pause the waves go on from where they were.
     const step = Math.min(elapsed, 100) / 1000;
-    for (const wave of waves) wave.size += step * (busy > 0 ? 11 : 5);
+    for (; flashes > 0; flashes--) {
+      const column = Math.floor(canvas.width / STEP / 2);
+      const row = Math.floor(canvas.height / STEP / 2);
+      waves.push({ column, row, size: 1, reach: Math.max(column, row) * 1.3, speed: 42 });
+      waves.push({ column, row, size: 0, reach: Math.max(column, row), speed: 30 });
+    }
+    for (const wave of waves) wave.size += step * (wave.speed ?? (busy > 0 ? 11 : 5));
     waves = waves.filter(({ size, reach }) => size < reach);
     if (waves.length < (busy > 0 ? 7 : 3) && Math.random() < step * (busy > 0 ? 3 : 0.7)) {
       waves.push({

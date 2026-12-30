@@ -7,6 +7,7 @@ import { TeamScreen } from "./TeamScreen";
 import { Background } from "./ui/Background";
 import { Mark } from "./ui/Capsule";
 import { Icon, type IconName } from "./ui/Icon";
+import { SafetyNet } from "./ui/SafetyNet";
 import { Toaster } from "./ui/Toaster";
 import { WeekScreen } from "./WeekScreen";
 
@@ -75,7 +76,14 @@ export function App() {
           que vous saisissez : n'entrez aucun vrai nom.
         </p>
       )}
-      <main>{current && <current.Screen />}</main>
+      <main>
+        {current && (
+          // The key gives another screen its chance when one breaks.
+          <SafetyNet key={current.hash}>
+            <current.Screen />
+          </SafetyNet>
+        )}
+      </main>
       <Toaster />
     </>
   );

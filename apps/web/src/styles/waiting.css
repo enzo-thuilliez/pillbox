@@ -97,6 +97,7 @@
 }
 
 .sign {
+  scroll-margin-block: 5.5rem;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;

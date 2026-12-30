@@ -1,0 +1,145 @@
+.table-scroll {
+  /* Keeps in what is hidden visually: the page would scroll sideways otherwise. */
+  position: relative;
+  overflow-x: auto;
+  border: 1.5px solid var(--line);
+  border-radius: var(--cut-l);
+  corner-shape: bevel;
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  /* Not `collapse`: collapsed borders scroll away from the sticky column. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+}
+
+thead th {
+  padding: 0.7rem 0.25rem 0.5rem;
+  color: var(--on-night);
+  background: var(--night);
+  font-family: var(--display);
+  font-size: 0.9rem;
+}
+
+tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+
+tbody th {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  font-size: 0.95rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+td {
+  padding: 0;
+  border-left: 1px solid var(--line);
+}
+
+.halves,
+.day {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.halves {
+  margin-top: 0.25rem;
+  color: var(--on-night-muted);
+  font: 400 0.7rem var(--text);
+}
+
+.day {
+  width: 100%;
+  min-width: 11rem;
+  min-height: 3.2rem;
+  align-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+button.day:not(:disabled):hover {
+  background: var(--honey-soft);
+  transform: none;
+}
+
+.shift {
+  padding: 0.35rem 0.1rem;
+  border-radius: 7px;
+  corner-shape: bevel;
+  color: var(--leaf);
+  background: var(--leaf-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.role {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.role.pharmacist {
+  color: var(--pharmacist);
+}
+
+.role.technician {
+  color: var(--technician);
+}
+
+.role.student {
+  color: var(--student);
+}
+
+.role.packer {
+  color: var(--packer);
+}
+
+.total {
+  padding: 0 0.75rem;
+  font: 700 0.95rem var(--display);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.total small {
+  display: block;
+  font: 500 0.7rem var(--text);
+}
+
+.off-contract {
+  color: var(--alert);
+}
+
+.absent {
+  color: var(--muted);
+  background: repeating-linear-gradient(-60deg, var(--surface-2) 0 7px, var(--surface) 7px 14px);
+  text-align: center;
+}
+
+.changed {
+  background: var(--honey-soft);
+}
+
+.changed .day {
+  background: none;
+}
+
+.day ~ small {
+  display: block;
+  padding: 0 4px 6px;
+  color: var(--muted);
+  text-align: center;
+}

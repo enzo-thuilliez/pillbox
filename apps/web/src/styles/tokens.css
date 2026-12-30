@@ -1,0 +1,58 @@
+/* The palette of the hive. Use these names everywhere: no colour is written elsewhere. */
+:root {
+  color-scheme: light dark;
+
+  /* Brand, the same in both themes */
+  --honey: #ffb81c;
+  --honey-bright: #ffd166;
+  --on-honey: #1b1503;
+  --night: #0d2419;
+  --night-2: #17392a;
+  --on-night: #e8f3ea;
+  --on-night-muted: #a5c2b0;
+  --comb-line-light: rgb(15 107 69 / 13%);
+  --comb-line-dark: rgb(255 184 28 / 11%);
+
+  /* Surfaces and text */
+  --ground: light-dark(#e9f1e8, #07150e);
+  --surface: light-dark(#fff, #10261b);
+  --surface-2: light-dark(#f3f8f2, #163224);
+  --line: light-dark(#c6d9ca, #28503b);
+  --ink: light-dark(#13251b, #e8f3ea);
+  --muted: light-dark(#50655a, #a3bdae);
+
+  /* Meanings */
+  --leaf: light-dark(#0f6b45, #5fd39a);
+  --leaf-soft: light-dark(#d5eedf, #17432f);
+  --honey-ink: light-dark(#7d4b00, #ffc94d);
+  --honey-soft: light-dark(#ffefc4, #46350a);
+  --alert: light-dark(#ad2d12, #ff9c80);
+  --alert-soft: light-dark(#fde3da, #4a1c10);
+
+  /* One colour per role, always with the role written next to it */
+  --pharmacist: var(--leaf);
+  --pharmacist-soft: var(--leaf-soft);
+  --technician: light-dark(#8a4b00, #ffc04a);
+  --technician-soft: light-dark(#ffe9b8, #463408);
+  --student: light-dark(#5a3fa8, #c3b0ff);
+  --student-soft: light-dark(#e8e1fb, #34275e);
+  --packer: light-dark(#1c5d80, #86cdf0);
+  --packer-soft: light-dark(#d8ecf6, #173f54);
+
+  /* Shape: cut corners where the browser can, rounded ones elsewhere */
+  --cut-s: 7px;
+  --cut: 12px;
+  --cut-l: 20px;
+
+  /* Movement */
+  --quick: 140ms;
+  --calm: 320ms;
+  --spring: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --shadow: 0 1px 2px rgb(13 36 25 / 8%), 0 8px 24px -12px rgb(13 36 25 / 28%);
+  --shadow-high: 0 24px 60px -16px rgb(4 14 9 / 55%);
+
+  --display: "Oxanium Variable", system-ui, sans-serif;
+  --text: "Onest Variable", system-ui, sans-serif;
+}

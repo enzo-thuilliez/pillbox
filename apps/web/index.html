@@ -2,11 +2,75 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0d2419" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <title>Planning – pillbox</title>
+    <!-- Shown until the app draws over it: styled here because nothing else has arrived yet. -->
+    <style>
+      .splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.25rem;
+        color: #d6e6da;
+        background: #0d2419;
+        font: 500 1rem system-ui, sans-serif;
+      }
+      .splash path {
+        fill: #ffb81c;
+        transform-origin: 0 0;
+        animation: splash-beat 1.8s ease-in-out infinite;
+      }
+      .splash g path {
+        fill: none;
+        stroke: #4cc78a;
+        stroke-width: 6;
+        stroke-linecap: round;
+        opacity: 0.18;
+        animation: splash-side 1.8s linear infinite;
+        animation-delay: calc(var(--day) * 0.15s);
+      }
+      @keyframes splash-beat {
+        50% {
+          transform: scale(0.88);
+        }
+      }
+      @keyframes splash-side {
+        25%,
+        70% {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash path,
+        .splash g path {
+          opacity: 1;
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash">
+        <svg viewBox="-50 -50 100 100" width="112" height="112" aria-hidden="true">
+          <path d="M0 -33L28.58 -16.5L28.58 16.5L0 33L-28.58 16.5L-28.58 -16.5Z" />
+          <g>
+            <path style="--day: 0" d="M4.29 -42.52L34.68 -24.97" />
+            <path style="--day: 1" d="M38.97 -17.55L38.97 17.55" />
+            <path style="--day: 2" d="M34.68 24.97L4.29 42.53" />
+            <path style="--day: 3" d="M-4.29 42.53L-34.68 24.98" />
+            <path style="--day: 4" d="M-38.97 17.55L-38.97 -17.55" />
+            <path style="--day: 5" d="M-34.68 -24.97L-4.29 -42.52" />
+          </g>
+        </svg>
+        <p>Ouverture du planning…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

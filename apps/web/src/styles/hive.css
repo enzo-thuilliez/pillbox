@@ -1,0 +1,96 @@
+.hive-background,
+.hive-background canvas {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.week-cell {
+  --cell: var(--honey);
+  --cell-ink: var(--on-honey);
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.week-cell svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.cell-body {
+  fill: var(--cell);
+}
+
+.cell-side {
+  fill: none;
+  stroke: var(--side, currentcolor);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition:
+    stroke var(--calm),
+    opacity var(--calm);
+}
+
+.cell-side.on {
+  --side: var(--leaf);
+}
+
+.cell-side.off {
+  --side: var(--line);
+}
+
+.cell-side.away {
+  --side: var(--alert);
+  stroke-dasharray: 1 11;
+}
+
+.cell-side.closed {
+  --side: var(--line);
+  stroke-dasharray: 1 11;
+}
+
+.cell-side.changed {
+  --side: var(--honey);
+}
+
+.cell-text {
+  position: relative;
+  color: var(--cell-ink);
+  font: 700 1rem / 1 var(--display);
+}
+
+.tone-pharmacist {
+  --cell: var(--pharmacist-soft);
+  --cell-ink: var(--pharmacist);
+}
+
+.tone-technician {
+  --cell: var(--technician-soft);
+  --cell-ink: var(--technician);
+}
+
+.tone-student {
+  --cell: var(--student-soft);
+  --cell-ink: var(--student);
+}
+
+.tone-packer {
+  --cell: var(--packer-soft);
+  --cell-ink: var(--packer);
+}
+
+.tone-alert {
+  --cell: var(--alert-soft);
+  --cell-ink: var(--alert);
+}
+
+.tone-night {
+  --cell: var(--night-2);
+  --cell-ink: var(--on-night);
+}

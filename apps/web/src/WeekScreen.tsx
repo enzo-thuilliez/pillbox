@@ -51,6 +51,7 @@ import { Icon } from "./ui/Icon";
 import { Problem } from "./ui/Problem";
 import { toast } from "./ui/toast";
 import { Loading, Sign, type Step } from "./ui/Waiting";
+import { flashWall } from "./ui/wall";
 import { type Adding, type Outcome, WeekEvents } from "./WeekEvents";
 
 /** One dated week: who is away, what the solver proposes, what is applied. */
@@ -422,7 +423,7 @@ function DatedWeek({ monday, proposeAtOnce }: { monday: string; proposeAtOnce: b
               busy={busy}
               onSelect={() => setSelected(objective)}
               onApply={() =>
-                change(() => applyOption(monday, objective), {
+                change(() => applyOption(monday, objective).then(flashWall), {
                   done: "Le planning de la semaine est à jour.",
                   failed: "Le planning n'est pas appliqué.",
                   undo: () => undoWeek(monday),

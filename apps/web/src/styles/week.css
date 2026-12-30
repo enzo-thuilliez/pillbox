@@ -314,3 +314,37 @@ a.button {
     width: 100%;
   }
 }
+
+.blockers {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 1rem 2rem;
+  border-color: var(--alert);
+  animation: drop-in var(--calm) var(--glide);
+}
+
+.blockers .reasons {
+  padding: 0;
+  list-style: none;
+}
+
+.blockers li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--round-l);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.blockers li .icon {
+  color: var(--alert);
+}
+
+@media (width < 40rem) {
+  .blockers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

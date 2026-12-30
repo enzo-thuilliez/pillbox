@@ -14,9 +14,19 @@ copilot turns "Sam is sick until Thursday" into feasible options you pick with o
 
 </div>
 
-![Elsa is away for two days: three schedules are proposed, and one is applied](docs/demo.gif)
+![Elsa is away for two days: three schedules are proposed, and one is applied](docs/demo.webp)
 
-*An invented team. Someone is away for two days: the solver proposes, you pick.*
+*An invented team. Someone is away for two days: the solver proposes, you pick. The wait for the
+solver is cut.*
+
+<p align="center">
+  <img src="docs/week-dark.webp" width="70%" alt="The week in dark mode: one row per person, one capsule per shift">
+  <img src="docs/week-phone.webp" width="22%" alt="The same week on a phone, one day at a time">
+</p>
+
+A half-day is a compartment of the pill box, a shift is a capsule in the colour of the role, and
+pink always means "this would change"
+([ADR-019](DECISIONS.md#adr-019-the-interface-borrows-from-the-pharmacy-in-plain-css)).
 
 > **Status: M1, not deployed yet.** Rewrite of a production prototype used daily by an independent
 > pharmacy in France. Everything runs locally and the deployment is ready to be turned on

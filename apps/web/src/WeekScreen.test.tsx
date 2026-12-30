@@ -303,7 +303,9 @@ test("the first visit asks whether the week is A or B", async () => {
 test("the navigation leads to the reference schedule", async () => {
   routes["GET /api/schedule"] = () => ({ A: plan.schedule, B: {} });
   render(<App />);
-  const link = within(screen.getByRole("navigation")).getByText("Planning de référence");
+  const link = within(screen.getByRole("navigation")).getByRole("link", {
+    name: "Planning de référence",
+  });
   expect(link.getAttribute("href")).toBe("#reference");
   location.hash = "#reference";
   fireEvent(window, new HashChangeEvent("hashchange"));

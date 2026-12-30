@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RulesScreen } from "./RulesScreen";
 import { describeConflict, describeRule } from "./rules";
+import { Toaster } from "./ui/Toaster";
 
 const person = (id: string, name: string, active = true): Employee => ({
   id,
@@ -116,7 +117,12 @@ test("adds a rule with only the parameter of its type", async () => {
 });
 
 test("switches a rule off, edits it without switching it back on, deletes it", async () => {
-  render(<RulesScreen />);
+  render(
+    <>
+      <RulesScreen />
+      <Toaster />
+    </>,
+  );
   await screen.findByText(sentence);
   click(`Désactiver : ${sentence}`);
   await screen.findByText("Désactivée");
@@ -128,14 +134,13 @@ test("switches a rule off, edits it without switching it back on, deletes it", a
   await screen.findByText(edited);
   expect(screen.getByText("Désactivée")).toBeDefined();
 
-  const confirm = vi.fn(() => false);
-  vi.stubGlobal("confirm", confirm);
   click(`Supprimer : ${edited}`);
-  expect(sent.at(-1)?.method).toBe("PUT");
-  confirm.mockReturnValue(true);
-  click(`Supprimer : ${edited}`);
-  await vi.waitFor(() => expect(screen.queryByText(edited)).toBeNull());
-  expect(sent.at(-1)).toMatchObject({ method: "DELETE", url: "/api/rules/R1" });
+  await vi.waitFor(() => expect(sent.at(-1)?.method).toBe("DELETE"));
+  // No question before, a way back after.
+  fireEvent.click(await screen.findByRole("button", { name: "Annuler la suppression" }));
+  await screen.findByText("La règle est de retour.");
+  expect(sent.at(-1)).toMatchObject({ method: "POST", body: { time: "17:30", active: false } });
+  expect(screen.getByRole("button", { name: `Modifier : ${edited}` })).toBeDefined();
 });
 
 test("warns about a contradictory rule, saves it if asked again, then keeps the warning", async () => {

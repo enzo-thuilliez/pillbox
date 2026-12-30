@@ -1,5 +1,5 @@
 import { type Backup, backupSchema } from "@pillbox/schema";
-import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { getBackup, putBackup } from "./api";
 import { formatLongDate } from "./dates";
 import { Cross } from "./ui/Cross";
@@ -32,8 +32,9 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const question = useRef<HTMLDivElement>(null);
-  // The question shows up below the button that was used: go there.
-  useEffect(() => {
+  // The question shows up below the button that was used: go there. At once: a later effect would
+  // take the focus back from someone who cancels quickly.
+  useLayoutEffect(() => {
     if (chosen) question.current?.focus();
   }, [chosen]);
 

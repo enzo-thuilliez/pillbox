@@ -5,6 +5,7 @@ const PATHS = {
   team: "M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2.5 20v-3L9 13.5l6.5 3.5v3M16 4l3 1.7v3.6L16 11M18 14l3.5 2v4",
   rules: "M4 5l2 2 3-4M4 12l2 2 3-4M4 19l2 2 3-4M12 5h8M12 12h8M12 19h8",
   plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
   close: "M6 6l12 12M18 6L6 18",

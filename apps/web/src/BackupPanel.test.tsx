@@ -57,11 +57,16 @@ test("restoring asks first, and keeps a copy of the current data", async () => {
     </>,
   );
   choose(JSON.stringify(backup));
-  const confirm = await screen.findByRole("button", { name: "Remplacer toutes les données" });
+  await screen.findByRole("button", { name: "Remplacer toutes les données" });
   expect(screen.getByRole("alert").textContent).toMatch(/9 mars 2026 \(1 personne, 0 règle/);
   expect(server).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByLabelText("Restaurer une sauvegarde"));
 
-  fireEvent.click(confirm);
+  choose(JSON.stringify(backup));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Remplacer toutes les données" }));
   await screen.findByText("La sauvegarde est restaurée.");
   expect(server.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "PUT"]);
   expect(JSON.parse(String(server.mock.lastCall?.[1]?.body))).toEqual(backup);

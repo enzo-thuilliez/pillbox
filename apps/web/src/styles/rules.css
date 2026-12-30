@@ -1,0 +1,411 @@
+/* What a rule does, how much it matters and when: read before the words are. */
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.doses {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.doses i {
+  width: 0.42rem;
+  height: 0.95rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px currentcolor;
+  rotate: 14deg;
+}
+
+.doses .full {
+  background: currentcolor;
+}
+
+.rule-tags .priority {
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.rule-tags .mandatory {
+  color: var(--surface);
+  background: var(--ink);
+}
+
+.rule-glyph {
+  --from: 0%;
+  --to: 0%;
+
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 1.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: repeating-linear-gradient(-45deg, var(--line) 0 3px, var(--surface-2) 3px 6px);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.rule-glyph::before {
+  content: "";
+  position: absolute;
+  inset: 3px calc(3px + var(--to)) 3px calc(3px + var(--from));
+  border-radius: 999px;
+  background: var(--role, var(--cross));
+}
+
+.rule-glyph:is(.unavailable, .day_off)::before {
+  display: none;
+}
+
+.rule-glyph.unavailable:is(.morning, .afternoon)::before {
+  display: block;
+}
+
+.rule-glyph:is(.not_before, .unavailable.morning, .must_be_present.afternoon) {
+  --from: 48%;
+}
+
+.rule-glyph:is(.not_after, .unavailable.afternoon, .must_be_present.morning) {
+  --to: 48%;
+}
+
+.rule-glyph.max_daily_hours {
+  --from: 24%;
+  --to: 24%;
+}
+
+/* Out of these hours the person may still work. */
+.rule-glyph.must_be_present {
+  background: var(--surface-2);
+}
+
+.day-marks {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.day-marks i {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: inset 0 2px 4px rgb(3 23 13 / 9%);
+  font: 600 0.72rem var(--text);
+}
+
+.day-marks .on {
+  color: var(--surface);
+  background: var(--role, var(--cross));
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.conflicts {
+  display: flex;
+  gap: 1.1rem;
+  margin-bottom: 1.25rem;
+  padding: 1.25rem 1.4rem;
+  border: 2px solid var(--alert);
+  border-radius: var(--round-l);
+  background: var(--alert-soft);
+  line-height: 1.5;
+  animation: rise 260ms var(--glide);
+}
+
+.conflicts > div {
+  display: grid;
+  flex: 1;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.conflicts-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.7rem;
+  height: 4rem;
+  border-radius: 999px;
+  color: var(--alert-soft);
+  background: var(--alert);
+  rotate: 12deg;
+}
+
+.conflicts ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conflicts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.7rem 0.6rem 1.1rem;
+  border-radius: var(--round);
+  background: var(--surface);
+}
+
+.conflicts li span {
+  flex: 1 1 18rem;
+}
+
+.rule-filter {
+  margin-bottom: 1.25rem;
+}
+
+.rule-filter label:not(:has(:checked)) {
+  background: var(--surface);
+}
+
+.count {
+  min-width: 1.6rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  color: var(--on-night);
+  background: var(--night-2);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.people-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.person-rules {
+  padding: 1.1rem 1.25rem 0.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  /* Clear of the top bar when the page scrolls to it. */
+  scroll-margin: 6rem;
+  animation: rise 260ms var(--glide);
+}
+
+.person-rules:focus {
+  outline: 3px solid var(--cross);
+  outline-offset: 2px;
+}
+
+.person-rules-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.person-rules-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.person-rules-head small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font: 550 0.82rem var(--text);
+}
+
+.person-rules ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.9rem;
+  padding: 0.85rem 0;
+  border-top: 1.5px solid var(--line);
+}
+
+.rule-text {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.rule-text strong {
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.rule-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.rule.off :is(.rule-glyph, .day-marks) {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.rule.off strong {
+  color: var(--muted);
+  font-weight: 550;
+  text-decoration: line-through;
+}
+
+.rule-off {
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  font-weight: 600;
+}
+
+.rule-actions {
+  display: flex;
+  align-items: center;
+  margin: -0.5rem -0.5rem 0 0;
+}
+
+.switch-button {
+  padding: 0 0.4rem;
+  border: 0;
+  background: none;
+}
+
+.no-rules {
+  margin-top: 1.75rem;
+  padding: 1.25rem 1.4rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+}
+
+.no-rules > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.no-rules button {
+  gap: 0.65rem;
+  max-width: 100%;
+  min-height: 3.4rem;
+  padding: 0.3rem 1rem 0.3rem 0.75rem;
+}
+
+.no-rules button span:not(.avatar) {
+  overflow-wrap: anywhere;
+}
+
+.no-rules .avatar {
+  width: 1.6rem;
+  height: 2.3rem;
+  padding-top: 0.6rem;
+  font-size: 0.75rem;
+}
+
+.no-rules .icon {
+  color: var(--cross);
+}
+
+/* The form of a rule */
+.rule-form {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.rule-types .choice-options,
+.priorities .choice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rule-types label {
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.7rem 0.5rem;
+  border-radius: var(--round);
+  text-align: center;
+}
+
+.rule-types :checked + .rule-glyph {
+  background-color: var(--surface);
+}
+
+.rule-preview {
+  padding: 0.6rem 1rem;
+  border-radius: var(--round-s);
+  color: var(--on-night);
+  background: var(--night);
+  line-height: 1.45;
+}
+
+.rule-preview span {
+  margin-right: 0.6rem;
+  color: var(--led);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+@media (width >= 40rem) {
+  .rule-types .choice-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width < 40rem) {
+  .conflicts {
+    flex-direction: column;
+    padding: 1.1rem;
+  }
+
+  .conflicts-icon {
+    width: 2rem;
+    height: 2.9rem;
+  }
+
+  .conflicts .small,
+  .person-rules .small {
+    min-height: 2.75rem;
+  }
+
+  .rule-filter .choice-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rule-filter label {
+    padding-inline: 0.5rem;
+  }
+
+  .person-rules {
+    padding-inline: 1rem;
+  }
+
+  .rule {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rule-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    margin-top: -0.4rem;
+  }
+}

@@ -1,6 +1,7 @@
 import { type Employee, type SwapInput, swapInputSchema } from "@pillbox/schema";
 import { addDays } from "./dates";
 import { FormDialog } from "./FormDialog";
+import { Icon } from "./ui/Icon";
 
 interface Props {
   employees: Employee[];
@@ -38,17 +39,32 @@ export function SwapForm({ employees, date, onSave, onClose }: Props) {
     </label>
   );
   return (
-    <FormDialog title="Ajouter un échange" onSubmit={submit} onClose={onClose}>
-      {person("employee_id", "Qui demande l'échange ?")}
-      <label className="field">
-        Jour cédé
-        <input type="date" name="date" defaultValue={date} required />
-      </label>
-      {person("other_employee_id", "Avec qui ?", employees[1]?.id)}
-      <label className="field">
-        Jour cédé en retour
-        <input type="date" name="other_date" defaultValue={addDays(date, 1)} required />
-      </label>
+    <FormDialog
+      title="Ajouter un échange"
+      icon={<Icon name="swap" />}
+      detail="Deux personnes échangent chacune une journée de travail."
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <div className="swap-sides">
+        <div className="compartment">
+          {person("employee_id", "Qui demande l'échange ?")}
+          <label className="field">
+            Jour cédé
+            <input type="date" name="date" defaultValue={date} required />
+          </label>
+        </div>
+        <span className="swap-link" aria-hidden="true">
+          <Icon name="swap" />
+        </span>
+        <div className="compartment">
+          {person("other_employee_id", "Avec qui ?", employees[1]?.id)}
+          <label className="field">
+            Jour cédé en retour
+            <input type="date" name="other_date" defaultValue={addDays(date, 1)} required />
+          </label>
+        </div>
+      </div>
     </FormDialog>
   );
 }

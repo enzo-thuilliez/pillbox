@@ -2,7 +2,8 @@ import { type Conflict, type Day, daySchema, type RuleInput } from "@pillbox/sch
 import { DAY_LABELS, MOMENT_LABELS } from "./labels";
 import { formatHours, formatTime } from "./shifts";
 
-function what(rule: RuleInput): string {
+/** "Ne travaille pas après 18h": the rule without its days nor its week. */
+export function describeWhat(rule: RuleInput): string {
   switch (rule.type) {
     case "unavailable":
       return `Indisponible ${MOMENT_LABELS[rule.moment].toLowerCase()}`;
@@ -33,7 +34,7 @@ export const listDays = (days: Day[]) =>
 export function describeRule(rule: RuleInput): string {
   const everyDay = rule.days.length === 0 || rule.days.length === daySchema.options.length;
   const when = everyDay ? "tous les jours" : listDays(rule.days);
-  return `${what(rule)}, ${when}${rule.week ? `, semaine ${rule.week}` : ""}`;
+  return `${describeWhat(rule)}, ${when}${rule.week ? `, semaine ${rule.week}` : ""}`;
 }
 
 /** What contradictory rules make impossible, as a sentence. */

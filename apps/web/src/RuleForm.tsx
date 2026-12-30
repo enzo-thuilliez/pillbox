@@ -8,10 +8,16 @@ import {
   ruleInputSchema,
   weekSchema,
 } from "@pillbox/schema";
-import { useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { FormDialog } from "./FormDialog";
-import { DAY_LABELS, MOMENT_LABELS, PRIORITY_LABELS, RULE_LABELS } from "./labels";
-import { formatTime, TIMES } from "./shifts";
+import { DAY_LABELS, MOMENT_LABELS, RULE_LABELS } from "./labels";
+import { PriorityMark, RuleGlyph } from "./RuleMarks";
+import { describeRule } from "./rules";
+import { TIMES } from "./shifts";
+import { TimeField } from "./TimeField";
+import { Avatar } from "./ui/Capsule";
+import { Choice } from "./ui/Choice";
+import { Stepper } from "./ui/Stepper";
 
 interface Props {
   employee: Employee;
@@ -27,12 +33,14 @@ const TYPES = Object.keys(RULE_LABELS) as Rule["type"][];
 export function RuleForm({ employee, rule, findIssues, onSave, onClose }: Props) {
   const [type, setType] = useState<Rule["type"]>(rule?.type ?? "unavailable");
   const warned = useRef<string>(undefined);
+  const body = useRef<HTMLDivElement>(null);
+  const [sentence, setSentence] = useState<string>();
 
-  async function submit(fields: FormData) {
-    // Only the fields of the chosen type are on screen, so only they are read.
-    const input = ruleInputSchema.safeParse({
+  // Only the fields of the chosen type are on screen, so only they are read.
+  const read = (fields: FormData) =>
+    ruleInputSchema.safeParse({
       employee_id: employee.id,
-      type,
+      type: fields.get("type"),
       ...(fields.has("moment") && { moment: fields.get("moment") }),
       ...(fields.has("time") && { time: fields.get("time") }),
       ...(fields.has("hours") && { hours: Number(fields.get("hours")) }),
@@ -41,6 +49,18 @@ export function RuleForm({ employee, rule, findIssues, onSave, onClose }: Props)
       week: fields.get("week") || null,
       active: rule?.active ?? true,
     });
+
+  /** Writes the rule as a sentence, to check at a glance that it says what is meant. */
+  function preview() {
+    const form = body.current?.closest("form");
+    const input = form && read(new FormData(form));
+    setSentence(input?.success ? describeRule(input.data) : undefined);
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another type shows other fields
+  useEffect(preview, [type]);
+
+  async function submit(fields: FormData) {
+    const input = read(fields);
     if (!input.success) return "Indiquez un nombre d'heures entre 0,5 et 12, par demi-heure.";
     // Warns once: saving the same rule again means it is wanted.
     const content = JSON.stringify(input.data);
@@ -52,101 +72,118 @@ export function RuleForm({ employee, rule, findIssues, onSave, onClose }: Props)
     await onSave(input.data);
   }
 
+  const moments = (legend: string) => (
+    <Choice
+      legend={legend}
+      name="moment"
+      look="switch"
+      options={momentSchema.options.map((moment) => ({
+        value: moment,
+        label: MOMENT_LABELS[moment],
+      }))}
+      defaultValue={rule && "moment" in rule ? rule.moment : "all_day"}
+    />
+  );
+  const time = (label: string, usual: string) => (
+    <TimeField
+      key={type}
+      name="time"
+      label={label}
+      times={TIMES}
+      time={rule && "time" in rule ? rule.time : usual}
+    />
+  );
+  /** What each type needs to know, on top of the days. */
+  const parameter: Record<Rule["type"], ReactNode> = {
+    unavailable: moments("Moment"),
+    must_be_present: moments("Moment"),
+    not_after: time("Heure", "18:00"),
+    not_before: time("Heure", "10:00"),
+    day_off: null,
+    max_daily_hours: (
+      <Stepper
+        label="Heures par jour"
+        name="hours"
+        defaultValue={rule && "hours" in rule ? rule.hours : 7}
+        min={0.5}
+        max={12}
+        step={0.5}
+      />
+    ),
+  };
+
   return (
     <FormDialog
       title={`${rule ? "Modifier la règle" : "Nouvelle règle"} : ${employee.name}`}
+      icon={<Avatar name={employee.name} role={employee.role} />}
+      detail="Choisissez ce qu'il faut respecter, quand, et à quel point c'est important."
       onSubmit={submit}
       onClose={onClose}
+      summary={
+        sentence && (
+          <p className="rule-preview">
+            <span>En clair</span>« {sentence} »
+          </p>
+        )
+      }
     >
-      <label className="field">
-        Règle
-        <select value={type} onChange={(event) => setType(event.target.value as Rule["type"])}>
-          {TYPES.map((option) => (
-            <option key={option} value={option}>
-              {RULE_LABELS[option]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {(type === "unavailable" || type === "must_be_present") && (
-        <label className="field">
-          Moment
-          <select name="moment" defaultValue={rule && "moment" in rule ? rule.moment : "all_day"}>
-            {momentSchema.options.map((moment) => (
-              <option key={moment} value={moment}>
-                {MOMENT_LABELS[moment]}
-              </option>
+      <div ref={body} className={`rule-form ${employee.role}`} onChange={preview}>
+        <Choice
+          legend="Règle"
+          name="type"
+          className="rule-types"
+          options={TYPES.map((option) => ({
+            value: option,
+            label: (
+              <>
+                <RuleGlyph type={option} />
+                {RULE_LABELS[option]}
+              </>
+            ),
+          }))}
+          value={type}
+          onChange={setType}
+        />
+        {parameter[type]}
+        <fieldset className="choice chips by-three">
+          <legend>Jours</legend>
+          <div className="choice-options">
+            {daySchema.options.map((day) => (
+              <label key={day}>
+                <input
+                  type="checkbox"
+                  name="days"
+                  value={day}
+                  defaultChecked={rule?.days.includes(day)}
+                />
+                {DAY_LABELS[day]}
+              </label>
             ))}
-          </select>
-        </label>
-      )}
-      {(type === "not_after" || type === "not_before") && (
-        <label className="field">
-          Heure
-          <select
-            key={type}
-            name="time"
-            defaultValue={
-              rule && "time" in rule ? rule.time : type === "not_after" ? "18:00" : "10:00"
-            }
-          >
-            {TIMES.map((time) => (
-              <option key={time} value={time}>
-                {formatTime(time)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {type === "max_daily_hours" && (
-        <label className="field">
-          Heures par jour
-          <input
-            type="number"
-            name="hours"
-            defaultValue={rule && "hours" in rule ? rule.hours : 7}
-            min={0.5}
-            max={12}
-            step={0.5}
-            required
-          />
-        </label>
-      )}
-      <fieldset className="days">
-        <legend>Jours (aucun coché : tous les jours)</legend>
-        {daySchema.options.map((day) => (
-          <label key={day} className="check">
-            <input
-              type="checkbox"
-              name="days"
-              value={day}
-              defaultChecked={rule?.days.includes(day)}
-            />
-            {DAY_LABELS[day]}
-          </label>
-        ))}
-      </fieldset>
-      <label className="field">
-        Semaine
-        <select name="week" defaultValue={rule?.week ?? ""}>
-          <option value="">A et B</option>
-          {weekSchema.options.map((week) => (
-            <option key={week} value={week}>
-              {week}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Importance
-        <select name="priority" defaultValue={rule?.priority ?? "mandatory"}>
-          {prioritySchema.options.map((priority) => (
-            <option key={priority} value={priority}>
-              {PRIORITY_LABELS[priority]}
-            </option>
-          ))}
-        </select>
-      </label>
+          </div>
+          <p className="hint">Aucun jour choisi : la règle vaut tous les jours.</p>
+        </fieldset>
+        <Choice
+          legend="Semaine"
+          name="week"
+          look="switch"
+          options={[
+            { value: "", label: "A et B" },
+            ...weekSchema.options.map((week) => ({ value: week, label: `Semaine ${week}` })),
+          ]}
+          defaultValue={rule?.week ?? ""}
+        />
+        <Choice
+          legend="Importance"
+          name="priority"
+          className="priorities"
+          hint="Une règle obligatoire est toujours respectée. Les autres le sont autant que possible."
+          options={prioritySchema.options.map((priority) => ({
+            value: priority,
+            label: <PriorityMark priority={priority} />,
+          }))}
+          defaultValue={rule?.priority ?? "mandatory"}
+        />
+      </div>
     </FormDialog>
   );
 }

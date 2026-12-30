@@ -1,31 +1,3 @@
-.weeks {
-  display: flex;
-  margin: 0;
-  padding: 3px;
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-}
-
-.weeks label {
-  padding: 0.55rem 1.1rem;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.weeks input {
-  position: absolute;
-  opacity: 0;
-}
-
-.remove {
-  margin-left: auto;
-}
-
-.stacked h2 {
-  margin: 0;
-}
-
 .panel h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
@@ -83,66 +55,6 @@
   box-shadow: inset 0 0 0 1px var(--cross);
 }
 
-.list td {
-  padding: 0.5rem 0.75rem;
-  border-left: 0;
-  font-size: 0.9rem;
-}
-
-.list thead th {
-  padding: 0.6rem 0.75rem;
-  text-align: left;
-}
-
-.list .notes {
-  color: var(--muted);
-  white-space: pre-line;
-}
-
-.section {
-  margin: 1.5rem 0 0.75rem;
-}
-
-.panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.panel-head h2 {
-  margin: 0;
-}
-
-.panel-head + ul {
-  margin: 0.75rem 0 0;
-}
-
-.rule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--line);
-}
-
-.rule-actions {
-  display: flex;
-}
-
-.off {
-  color: var(--muted);
-}
-
-dialog .days {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-}
-
 .ask {
   display: flex;
   align-items: end;
@@ -186,19 +98,4 @@ dialog .days {
 .panel .reasons {
   padding-left: 1.25rem;
   list-style: disc;
-}
-
-.backup {
-  margin-top: 1.5rem;
-}
-
-.weeks label:has(:checked) {
-  color: var(--on-led);
-  background: var(--led);
-  font-weight: 650;
-}
-
-.weeks label:has(:focus-visible) {
-  outline: 3px solid var(--cross);
-  outline-offset: 2px;
 }

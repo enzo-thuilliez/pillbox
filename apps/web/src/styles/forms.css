@@ -1,0 +1,692 @@
+/* What the forms and the screens around the schedule share. */
+
+/* A short list shown whole. More specific than `dialog fieldset`, which draws a box. */
+.choice,
+dialog .choice {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice legend {
+  padding: 0 0 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.choice .hint {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.choice-options {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.choice label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 1.05rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The field covers its capsule, unseen: the browser scrolls to the right place when it gets the focus. */
+.choice label input:is([type="radio"], [type="checkbox"]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.choice label:has(:focus-visible) {
+  outline: 3px solid var(--cross);
+  outline-offset: 2px;
+}
+
+.choice label:has(:disabled) {
+  color: var(--muted);
+  background: repeating-linear-gradient(-45deg, var(--surface-2) 0 7px, transparent 7px 14px);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+/* An empty compartment, and the capsule that drops in it once chosen. */
+.chips label {
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    inset 0 3px 5px rgb(3 23 13 / 7%);
+  transition: transform var(--quick) var(--glide);
+}
+
+.chips label:active:not(:has(:disabled)) {
+  transform: scale(0.96);
+}
+
+.chips label::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--led);
+  opacity: 0;
+  transform: translateY(-40%) scale(0.86);
+}
+
+.chips .choice-options,
+.switch .choice-options {
+  isolation: isolate;
+}
+
+.chips label:has(:checked) {
+  z-index: 0;
+  color: var(--on-led);
+  background: none;
+  box-shadow: none;
+}
+
+.chips label:has(:checked)::before {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform var(--calm) var(--spring),
+    opacity 80ms;
+}
+
+@media (hover: hover) {
+  .chips label:hover:not(:has(:checked, :disabled)) {
+    box-shadow: inset 0 0 0 1.5px var(--cross);
+  }
+}
+
+.by-three .choice-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.by-three label {
+  padding-inline: 0.35rem;
+}
+
+/* One capsule, and a thumb that slides from one choice to the next. */
+.switch .choice-options {
+  --at: 0;
+
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  gap: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    inset 0 3px 6px rgb(3 23 13 / 9%);
+}
+
+.switch .choice-options:has(label:nth-child(2) :checked) {
+  --at: 1;
+}
+
+.switch .choice-options:has(label:nth-child(3) :checked) {
+  --at: 2;
+}
+
+.switch .choice-options::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--count));
+  border-radius: 999px;
+  background: var(--led);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform var(--calm) var(--spring);
+}
+
+.switch label {
+  padding-inline: 0.4rem;
+  text-align: center;
+}
+
+.switch label:has(:checked) {
+  color: var(--on-led);
+}
+
+/* A checkbox as a capsule that tips from one side to the other. */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle input[type="checkbox"],
+.switch-button i {
+  position: relative;
+  flex: none;
+  width: 3.1rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--muted),
+    inset 0 3px 5px rgb(3 23 13 / 10%);
+  appearance: none;
+  cursor: pointer;
+}
+
+.toggle input[type="checkbox"]::before,
+.switch-button i::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 1.4rem;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: transform var(--calm) var(--spring);
+}
+
+.toggle input[type="checkbox"]:checked,
+.rule:not(.off) .switch-button i {
+  background: var(--led);
+  box-shadow: inset 0 0 0 1.5px var(--cross);
+}
+
+.toggle input[type="checkbox"]:checked::before,
+.rule:not(.off) .switch-button i::before {
+  background: var(--on-led);
+  transform: translateX(calc(3.1rem - 1.4rem - 8px));
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    inset 0 3px 5px rgb(3 23 13 / 7%);
+}
+
+.stepper button {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.stepper input[type="number"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 1.05rem var(--display);
+  text-align: center;
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.75rem;
+}
+
+.pair.dates {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+.field .hint {
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* Recessed, as in the pill box. */
+.compartment,
+dialog fieldset.compartment {
+  display: grid;
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    inset 0 4px 8px rgb(3 23 13 / 7%);
+}
+
+/* A dialog in three parts: only the middle scrolls, so the buttons never leave the screen. */
+.sheet {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 0;
+  overflow: hidden;
+}
+
+.sheet form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 2rem);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 1rem;
+}
+
+.sheet-head p {
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.sheet-head > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.9rem;
+  animation: drop 360ms 60ms var(--spring) backwards;
+}
+
+.sheet-icon > .icon {
+  box-sizing: content-box;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 1rem 0.55rem;
+  border-radius: 999px;
+  color: var(--on-led);
+  background: linear-gradient(var(--led) 50%, var(--cross-soft) 50%);
+  rotate: 12deg;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sheet-icon > .icon {
+    background: linear-gradient(var(--led) 50%, var(--led-bright) 50%);
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-1.6rem) rotate(-50deg);
+  }
+}
+
+.sheet-body {
+  display: grid;
+  gap: 1.15rem;
+  padding: 0.4rem 1.5rem 1.4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-foot {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1.5rem 1.1rem;
+  border-top: 1.5px solid var(--line);
+}
+
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.sheet-actions .cross path {
+  stroke: currentcolor;
+}
+
+.sheet-error,
+.backup-message {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  max-height: 30dvh;
+  padding: 0.7rem 0.9rem;
+  overflow-y: auto;
+  border-radius: var(--round-s);
+  background: var(--alert-soft);
+  font-size: 0.92rem;
+  font-weight: 550;
+  line-height: 1.4;
+  animation: nudge 320ms var(--glide);
+}
+
+@keyframes nudge {
+  25% {
+    transform: translateX(-6px);
+  }
+
+  60% {
+    transform: translateX(4px);
+  }
+}
+
+dialog select {
+  padding-right: 2.2rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position:
+    right 1.2rem center,
+    right 0.85rem center;
+  background-size: 0.36rem 0.36rem;
+  background-repeat: no-repeat;
+  appearance: none;
+}
+
+@media (width < 40rem) {
+  .sheet {
+    width: 100vw;
+  }
+
+  .sheet[open] {
+    animation-name: sheet-in;
+  }
+
+  .sheet-head,
+  .sheet-body,
+  .sheet-foot {
+    padding-inline: 1rem;
+  }
+
+  .sheet-foot {
+    padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  }
+
+  .sheet-actions button {
+    flex: 1 1 auto;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+.swap-sides {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.swap-sides .compartment {
+  align-content: end;
+}
+
+.swap-link {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: auto;
+  border-radius: 999px;
+  color: var(--on-led);
+  background: var(--led);
+  box-shadow: 0 0 0 4px var(--surface);
+  pointer-events: none;
+}
+
+@media (width < 40rem) {
+  .swap-sides {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .swap-link {
+    rotate: 90deg;
+  }
+}
+
+/* One day of the reference */
+.day-editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.ruler > div {
+  position: relative;
+  height: 1.9rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    inset 0 4px 7px rgb(3 23 13 / 9%);
+}
+
+.ruler i {
+  position: absolute;
+  inset-block: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--role) 50%, var(--role-soft) 50%);
+  box-shadow: inset 0 0 0 1.5px var(--role);
+  animation: settle 300ms var(--spring);
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+.ruler p {
+  position: relative;
+  height: 1.2rem;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.ruler p span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.day-halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.day-halves .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.day-halves .compartment {
+  position: relative;
+}
+
+.day-halves legend {
+  float: left;
+  padding: 0;
+  font: 650 0.95rem var(--display);
+}
+
+.day-halves .filled {
+  background: var(--role-soft);
+  box-shadow: inset 0 0 0 1.5px var(--role);
+}
+
+.day-halves .filled button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  min-height: 2.75rem;
+}
+
+.day-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem 1.5rem;
+  padding: 0.75rem 1.1rem;
+  border-radius: var(--round-s);
+  color: var(--on-night-muted);
+  background: var(--night);
+  font-size: 0.9rem;
+}
+
+.day-total strong {
+  margin-left: 0.35rem;
+  color: var(--on-night);
+  font-family: var(--display);
+}
+
+.quick .small {
+  min-height: 2.75rem;
+}
+
+/* A sentence that says what a screen is for */
+.explain {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 0.9rem 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  line-height: 1.5;
+}
+
+.explain > .icon {
+  color: var(--cross);
+}
+
+.explain .mark-afternoon {
+  fill: var(--cross-soft);
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  max-width: 38rem;
+  margin: 1.5rem auto 2rem;
+  padding: 2.25rem 1.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  text-align: center;
+}
+
+.empty-state .tray {
+  gap: 6px;
+  margin-bottom: 0.5rem;
+  padding: 9px;
+  border-radius: var(--round);
+}
+
+.empty-state .tray > span {
+  gap: 6px;
+}
+
+.empty-state .tray i {
+  width: 1.7rem;
+  height: 2.2rem;
+}
+
+.empty-state p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.empty-state .button {
+  border-color: var(--led);
+  color: var(--on-led);
+  background: var(--led);
+  text-decoration: none;
+}
+
+.nothing {
+  width: fit-content;
+  margin-bottom: 1.25rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+/* Reference: the table comes from the side of its week. */
+.weeks {
+  min-width: 17rem;
+}
+
+.reference-week.week-A {
+  animation: from-left 240ms var(--glide);
+}
+
+.reference-week.week-B {
+  animation: from-right 240ms var(--glide);
+}
+
+@keyframes from-left {
+  from {
+    opacity: 0.2;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes from-right {
+  from {
+    opacity: 0.2;
+    transform: translateX(12px);
+  }
+}
+
+@media (width < 40rem) {
+  .weeks {
+    order: 1;
+    width: 100%;
+  }
+
+  .nothing {
+    border-radius: var(--round);
+  }
+}
+
+@media print {
+  .explain {
+    display: none;
+  }
+}

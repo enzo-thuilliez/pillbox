@@ -47,6 +47,7 @@
 
   .total {
     padding: 0;
+    font-size: 0.75rem;
   }
 
   .day {
@@ -56,7 +57,11 @@
     padding: 2px;
   }
 
-  .shift {
+  .day > span {
+    min-height: 1.9rem;
+  }
+
+  .day > .shift {
     padding-inline: 0;
     font-size: 0.54rem;
     letter-spacing: -0.02em;

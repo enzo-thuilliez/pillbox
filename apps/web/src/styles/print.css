@@ -1,0 +1,79 @@
+/* The schedule alone, on one landscape page. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  :root {
+    /* Paper is white, whatever the theme of the screen. */
+    color-scheme: only light;
+    background: none;
+    print-color-adjust: exact;
+  }
+
+  main {
+    /* Keeps the right border on the page. */
+    padding: 0 1px 0 0;
+  }
+
+  .topbar,
+  .background,
+  .demo,
+  .panel,
+  .weeks,
+  .total small,
+  main > [role="alert"],
+  button:not(.day) {
+    display: none;
+  }
+
+  .table-scroll {
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  table {
+    table-layout: fixed;
+  }
+
+  thead th:first-child {
+    width: 8rem;
+  }
+
+  thead th:last-child {
+    width: 3.6rem;
+  }
+
+  .total {
+    padding: 0;
+    font-size: 0.75rem;
+  }
+
+  .day {
+    min-width: 0;
+    min-height: 2.6rem;
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .day > span {
+    min-height: 1.9rem;
+  }
+
+  .day > .shift {
+    padding-inline: 0;
+    font-size: 0.54rem;
+    letter-spacing: -0.02em;
+    /* Between two shifts of the same half-day. */
+    white-space: normal;
+  }
+
+  .halves {
+    font-size: 0.6rem;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}

@@ -72,25 +72,68 @@ button.day:not(:disabled):hover {
   transform: none;
 }
 
-.day > span {
+.slot {
   display: grid;
-  align-items: center;
+  gap: 3px;
+  align-content: center;
   min-height: 2.4rem;
   border-radius: 999px;
   background: var(--surface-2);
-  box-shadow: inset 0 2px 4px rgb(3 23 13 / 7%);
+  box-shadow: inset 0 2px 4px rgb(3 23 13 / 9%);
 }
 
-.day > .shift {
-  padding: 0.35rem 0.1rem;
+/* A capsule: it starts on the coloured half and ends on the light one. */
+.shift {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  overflow: hidden;
+  min-height: 2.2rem;
   border-radius: 999px;
-  color: var(--role);
-  background: var(--role-soft);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--role) 32%, transparent);
-  font-size: 0.75rem;
-  font-weight: 600;
+  background: linear-gradient(90deg, var(--role) 50%, var(--role-soft) 50%);
+  box-shadow: inset 0 0 0 1.5px var(--role);
+  font-size: 0.74rem;
   text-align: center;
   white-space: nowrap;
+  animation: drop-in 380ms var(--glide) backwards;
+  animation-delay: calc(var(--row, 0) * 28ms);
+}
+
+/* The light on the gelatin. */
+.shift::after {
+  content: "";
+  position: absolute;
+  inset: 4px 16% auto;
+  height: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 26%);
+}
+
+.shift b {
+  font-weight: 650;
+}
+
+.shift b:first-child {
+  padding-left: 3px;
+  color: var(--surface);
+}
+
+.shift b:last-child {
+  padding-right: 3px;
+  color: var(--role);
+}
+
+.dash {
+  position: absolute;
+  opacity: 0;
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.9rem) scale(0.92);
+  }
 }
 
 .role {
@@ -139,6 +182,9 @@ button.day:not(:disabled):hover {
 }
 
 .changed {
+  --role: var(--eosin);
+  --role-soft: var(--surface);
+
   background: var(--eosin-soft);
 }
 
@@ -151,4 +197,198 @@ button.day:not(:disabled):hover {
   padding: 0 4px 6px;
   color: var(--muted);
   text-align: center;
+}
+
+thead .today {
+  color: var(--on-led);
+  background: var(--led);
+}
+
+.today .halves {
+  color: inherit;
+}
+
+.print-only {
+  display: none;
+}
+
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.plan-head .row {
+  gap: 0.5rem;
+}
+
+.plan-head.preview {
+  padding: 0.85rem 1.25rem;
+  border-radius: var(--round-l);
+  color: var(--eosin);
+  background: var(--eosin-soft);
+  animation: drop-in var(--calm) var(--glide);
+}
+
+.preview .hint {
+  color: inherit;
+}
+
+.day-picker {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  min-width: 0;
+  margin: 0 0 0.85rem;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--round-l);
+  background: var(--night);
+}
+
+.day-picker label {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  place-content: center;
+  min-height: 3.6rem;
+  border-radius: 999px;
+  color: var(--on-night-muted);
+  background: var(--night-2);
+  font-size: 0.75rem;
+  text-align: center;
+  transition:
+    background-color var(--calm),
+    color var(--quick);
+}
+
+.day-picker b {
+  color: var(--on-night);
+  font: 700 1rem var(--display);
+}
+
+.day-picker input {
+  position: absolute;
+  opacity: 0;
+}
+
+.day-picker label:has(:checked),
+.day-picker :checked ~ b {
+  color: var(--on-led);
+}
+
+.day-picker label:has(:checked) {
+  background: var(--led);
+}
+
+.day-picker label:has(:focus-visible) {
+  outline: 3px solid var(--led);
+  outline-offset: 2px;
+}
+
+.day-picker .has-changes::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--night);
+  border-radius: 50%;
+  background: var(--eosin-vivid);
+}
+
+.day-summary {
+  margin-bottom: 0.6rem;
+}
+
+.day-view ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-view li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding: 0.8rem 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  animation: drop-in 320ms var(--glide) backwards;
+  animation-delay: calc(var(--row) * 28ms);
+}
+
+.day-view li.changed {
+  border-color: var(--eosin);
+  background: var(--eosin-soft);
+}
+
+.day-view :is(.day, .rest, li > .absent, li > small) {
+  grid-column: 1 / -1;
+}
+
+.day-view .day {
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+  padding: 0;
+  background: none;
+}
+
+.day-view button.day {
+  border-radius: 999px;
+}
+
+.day-view button.day:not(:disabled):hover {
+  background: none;
+}
+
+.day-view .slot {
+  min-height: 2.75rem;
+}
+
+.day-view .shift {
+  min-height: 2.55rem;
+  font-size: 0.95rem;
+}
+
+.day-view .rest {
+  color: var(--muted);
+  text-align: center;
+}
+
+.day-view li > .absent {
+  padding: 0.6rem;
+  border-radius: 999px;
+}
+
+.day-view li > small {
+  color: inherit;
+  text-align: center;
+}
+
+.who strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.who-week {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.who-week .tray i {
+  width: 0.55rem;
+  height: 0.75rem;
 }

@@ -109,6 +109,12 @@ afterEach(() => {
 const click = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 
+/** A capsule, whose two halves hold the start and the end. */
+const shift = (hours: string) =>
+  screen.findByText(
+    (_, element) => element?.className === "shift" && element.textContent === hours,
+  );
+
 test("from an absence to an applied schedule, and back", async () => {
   render(<App />);
   await screen.findByText("Personne n'est absent cette semaine.");
@@ -125,7 +131,7 @@ test("from an absence to an applied schedule, and back", async () => {
   expect(screen.getByText(/^Aucun planning possible/)).toBeDefined();
   expect(await screen.findByText(/ne répond pas/)).toBeDefined();
   // The table shows the option, and what it replaces.
-  expect(screen.getByText("15h – 19h")).toBeDefined();
+  expect(await shift("15h – 19h")).toBeDefined();
   expect(screen.getByText("avant : 8h30 – 12h30")).toBeDefined();
 
   await click("Appliquer");
@@ -134,7 +140,7 @@ test("from an absence to an applied schedule, and back", async () => {
   expect(screen.queryByRole("region", { name: "Propositions" })).toBeNull();
 
   await click("Annuler la dernière modification");
-  await screen.findByText("8h30 – 12h30");
+  await shift("8h30 – 12h30");
   // Some options had a schedule: there was nothing to explain.
   expect(calls.some((call) => call.endsWith("/explain"))).toBe(false);
 });
@@ -180,6 +186,8 @@ test("an absence confirmed in the chat gets its options at once", async () => {
   await screen.findByText("Personne n'est absent cette semaine.");
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sam est malade lundi" } });
   await click("Envoyer");
+  // Browsers may return a promise here, which React would take for a clean-up function.
+  Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as never;
   await click("Confirmer l'absence");
   await screen.findByText("1 journée modifiée pour 1 personne.");
   expect(calls.filter((call) => call.includes("/options/"))).toHaveLength(3);
@@ -236,7 +244,7 @@ test("a peak is added to the week, then deleted", async () => {
   expect(peaks).toEqual([{ id: "P1", date: monday, start: "16:00", end: "18:30", staff: 4 }]);
 
   fireEvent.click(screen.getByRole("button", { name: /^Supprimer le renfort/ }));
-  await waitFor(() => expect(screen.queryByText("Renforts")).toBeNull());
+  await waitFor(() => expect(screen.queryByText(/^le .* présentes$/)).toBeNull());
 });
 
 test("a swap needs two people and two days", async () => {
@@ -335,6 +343,6 @@ test("an absence of a few hours keeps the rest of the day", async () => {
 
   await screen.findByText(/^Sam : congés, le .*, de 10h30 à 12h30$/);
   expect(absences[0]).toMatchObject({ start_date: monday, end_date: monday });
-  expect(screen.getByText("8h30 – 10h30")).toBeDefined();
+  expect(await shift("8h30 – 10h30")).toBeDefined();
   expect(screen.getByText("absent·e : 10h30 – 12h30")).toBeDefined();
 });

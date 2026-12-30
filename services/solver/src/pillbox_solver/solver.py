@@ -55,6 +55,9 @@ PEAK_WEIGHT = 1
 MEETING_WEIGHT = 10
 REST_WEIGHT = 20
 MOST_CHANGED_WEIGHT = 500
+# More than the preferences can add up to in practice: they only choose between schedules that
+# change as few days.
+CHANGED_DAY_WEIGHT = 100_000
 # Moving one half-hour is two changes: worth it only when it shortens a longest day by itself.
 LONGEST_DAY_WEIGHT = 250
 
@@ -87,7 +90,7 @@ class WeekModel:
         self.starts: dict[tuple[str, Day, int], cp_model.IntVar] = {}
         self.ends: dict[tuple[str, Day, int], cp_model.IntVar] = {}
         self.works: dict[tuple[str, Day, int], cp_model.IntVar] = {}
-        self.changes: dict[str, list[cp_model.LinearExprT]] = {}
+        self.changes: dict[str, dict[Day, list[cp_model.LinearExprT]]] = {}
         # Per preference and day, the terms that add up to its violation.
         self.unmet: dict[str, dict[Day, list[cp_model.LinearExprT]]] = {}
 
@@ -285,15 +288,16 @@ class WeekModel:
         current = self.request.reference if self.request.current is None else self.request.current
         for employee in self.request.employees:
             planned = current.get(employee.id, {})
-            changes = self.changes[employee.id] = []
+            by_day = self.changes[employee.id] = {}
             for day in Day:
+                changes = by_day[day] = []
                 for slot in open_slots(day):
                     if is_away(employee, day, slot):
                         continue
                     works = self.works[employee.id, day, slot]
                     was_planned = is_covered(planned.get(day, []), slot)
                     changes.append(1 - works if was_planned else works)
-            self.cost += [STABILITY_WEIGHT * change for change in changes]
+                self.cost += [STABILITY_WEIGHT * change for change in changes]
 
     def _add_objective(self) -> None:
         """What sets this option apart from the others, on top of everything above."""
@@ -301,8 +305,8 @@ class WeekModel:
         match self.request.objective:
             case Objective.SHARED_CHANGES:
                 most_changed = model.new_int_var(0, sum(len(open_slots(day)) for day in Day), "")
-                for changes in self.changes.values():
-                    model.add(most_changed >= sum(changes))
+                for by_day in self.changes.values():
+                    model.add(most_changed >= sum(sum(changes) for changes in by_day.values()))
                 self.cost.append(MOST_CHANGED_WEIGHT * most_changed)
             case Objective.EVEN_DAYS:
                 for employee in self.employees:
@@ -312,7 +316,12 @@ class WeekModel:
                         model.add(longest_day >= worked)
                     self.cost.append(LONGEST_DAY_WEIGHT * longest_day)
             case Objective.FEWEST_CHANGES:
-                pass
+                for by_day in self.changes.values():
+                    for changes in by_day.values():
+                        changed = model.new_bool_var("")
+                        for change in changes:
+                            model.add(changed >= change)
+                        self.cost.append(CHANGED_DAY_WEIGHT * changed)
 
     # Solution
 
@@ -340,7 +349,10 @@ class WeekModel:
             met_preferences=[item.rule_id for item in unmet if item.amount == 0],
             unmet_preferences=[item for item in unmet if item.amount > 0],
             changed_slots=sum(
-                solver.value(change) for changes in self.changes.values() for change in changes
+                solver.value(change)
+                for by_day in self.changes.values()
+                for changes in by_day.values()
+                for change in changes
             ),
         )
 

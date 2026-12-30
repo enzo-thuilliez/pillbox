@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cross } from "./Cross";
 import { wakeWall } from "./wall";
 
@@ -45,7 +45,12 @@ const STATES = {
 /** The sign of the pharmacy, lit while the solver works: what it does, and since when. */
 export function Sign({ title, detail, steps, facts }: Props) {
   const [seconds, setSeconds] = useState(0);
+  const sign = useRef<HTMLElement>(null);
   useEffect(wakeWall, []);
+  // It may start below the screen. Not in every test browser.
+  useEffect(() => {
+    sign.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   useEffect(() => {
     const start = Date.now();
     const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 250);
@@ -54,7 +59,7 @@ export function Sign({ title, detail, steps, facts }: Props) {
   const fact = facts[Math.floor(seconds / 6) % facts.length];
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (
-    <section className="sign" aria-label={title}>
+    <section ref={sign} className="sign" aria-label={title}>
       <Cross size={148} live />
       <div className="sign-text">
         <h2 role="status">{title}</h2>

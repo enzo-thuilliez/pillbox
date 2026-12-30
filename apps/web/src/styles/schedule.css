@@ -86,7 +86,7 @@ button.day:not(:disabled):hover {
 .shift {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   overflow: hidden;
   min-height: 2.2rem;
@@ -206,6 +206,41 @@ thead .today {
 
 .today .halves {
   color: inherit;
+}
+
+/* Wide enough for the whole week: the columns share the width, so that nothing scrolls. */
+@media (width >= 75rem) {
+  .table-scroll table {
+    table-layout: fixed;
+  }
+
+  .table-scroll thead th:first-child {
+    width: 9.75rem;
+  }
+
+  .table-scroll thead th:last-child {
+    width: 5.25rem;
+  }
+
+  .table-scroll tbody th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll .day {
+    min-width: 0;
+  }
+}
+
+@media (75rem <= width < 82rem) {
+  .table-scroll .day {
+    gap: 2px;
+    padding-inline: 2px;
+  }
+
+  .table-scroll .shift {
+    font-size: 0.65rem;
+  }
 }
 
 .print-only {

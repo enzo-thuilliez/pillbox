@@ -57,6 +57,10 @@ docs/             images for the README
   `schema`, `solver`, `evals`, `docs`, `ci`, `deps`, `repo`. Checked locally by the
   commit-msg hook (`pre-commit install`) and on the PR title in CI.
 - TypeScript strict, ESM only. Python 3.12, typed, `ruff` + `mypy` clean.
+- **Interface** (ADR-019): colours, shapes and durations come from
+  `apps/web/src/styles/tokens.css`; reuse the components of `apps/web/src/ui`. Pink is only for
+  what would change. The cross is always green, never red: the red cross is a protected emblem.
+  Check a change on a computer and at 360 px, light and dark.
 - New architectural choice → new ADR in DECISIONS.md, in the same PR.
 
 ## Working from an issue

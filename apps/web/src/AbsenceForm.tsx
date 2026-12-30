@@ -4,10 +4,12 @@ import {
   absenceTypeSchema,
   type Employee,
 } from "@pillbox/schema";
-import { useState } from "react";
+import { type ChangeEvent, useState } from "react";
 import { FormDialog } from "./FormDialog";
 import { ABSENCE_LABELS } from "./labels";
 import { OPEN_TIMES, TimeField } from "./TimeField";
+import { Choice } from "./ui/Choice";
+import { Icon } from "./ui/Icon";
 
 interface Props {
   employees: Employee[];
@@ -34,8 +36,20 @@ export function AbsenceForm({ employees, date, onSave, onClose }: Props) {
     await onSave(absence.data);
   }
 
+  /** The last day follows the first one, so that a later start is not an error to correct. */
+  function follow({ target }: ChangeEvent<HTMLInputElement>) {
+    const last = target.form?.elements.namedItem("end_date");
+    if (last instanceof HTMLInputElement && last.value < target.value) last.value = target.value;
+  }
+
   return (
-    <FormDialog title="Ajouter une absence" onSubmit={submit} onClose={onClose}>
+    <FormDialog
+      title="Ajouter une absence"
+      icon={<Icon name="away" />}
+      detail="Le planning de la semaine tiendra compte de cette absence."
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <label className="field">
         Qui ?
         <select name="employee_id" required>
@@ -46,21 +60,16 @@ export function AbsenceForm({ employees, date, onSave, onClose }: Props) {
           ))}
         </select>
       </label>
-      <label className="field">
-        Motif
-        <select name="type">
-          {absenceTypeSchema.options.map((type) => (
-            <option key={type} value={type}>
-              {ABSENCE_LABELS[type]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        {partial ? "Jour" : "Premier jour"}
-        <input type="date" name="start_date" defaultValue={date} required />
-      </label>
-      <label className="check">
+      <Choice
+        legend="Motif"
+        name="type"
+        options={absenceTypeSchema.options.map((type) => ({
+          value: type,
+          label: ABSENCE_LABELS[type],
+        }))}
+        defaultValue={absenceTypeSchema.options[0]}
+      />
+      <label className="toggle">
         <input
           type="checkbox"
           checked={partial}
@@ -68,16 +77,23 @@ export function AbsenceForm({ employees, date, onSave, onClose }: Props) {
         />
         Quelques heures seulement
       </label>
-      {partial ? (
-        <div className="row">
+      <div className="pair dates">
+        <label className="field">
+          {partial ? "Jour" : "Premier jour"}
+          <input type="date" name="start_date" defaultValue={date} onChange={follow} required />
+        </label>
+        {!partial && (
+          <label className="field">
+            Dernier jour (inclus)
+            <input type="date" name="end_date" defaultValue={date} required />
+          </label>
+        )}
+      </div>
+      {partial && (
+        <div className="pair">
           <TimeField name="start_time" label="De" times={OPEN_TIMES.slice(0, -1)} time="14:00" />
           <TimeField name="end_time" label="À" times={OPEN_TIMES.slice(1)} time="16:00" />
         </div>
-      ) : (
-        <label className="field">
-          Dernier jour (inclus)
-          <input type="date" name="end_date" defaultValue={date} required />
-        </label>
       )}
     </FormDialog>
   );

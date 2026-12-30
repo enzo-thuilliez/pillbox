@@ -1,6 +1,8 @@
 import { type PeakInput, peakInputSchema } from "@pillbox/schema";
 import { FormDialog } from "./FormDialog";
 import { OPEN_TIMES, TimeField } from "./TimeField";
+import { Icon } from "./ui/Icon";
+import { Stepper } from "./ui/Stepper";
 
 interface Props {
   /** Suggested day. */
@@ -24,19 +26,28 @@ export function PeakForm({ date, onSave, onClose }: Props) {
   }
 
   return (
-    <FormDialog title="Ajouter un renfort" onSubmit={submit} onClose={onClose}>
+    <FormDialog
+      title="Ajouter un renfort"
+      icon={<Icon name="peak" />}
+      detail="Pour un moment chargé : combien de personnes faut-il en même temps ?"
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <label className="field">
         Jour
         <input type="date" name="date" defaultValue={date} required />
       </label>
-      <div className="row">
+      <div className="pair">
         <TimeField name="start" label="De" times={OPEN_TIMES.slice(0, -1)} time="16:00" />
         <TimeField name="end" label="À" times={OPEN_TIMES.slice(1)} time="19:00" />
       </div>
-      <label className="field">
-        Personnes présentes en même temps
-        <input type="number" name="staff" defaultValue={4} min={1} max={20} required />
-      </label>
+      <Stepper
+        label="Personnes présentes en même temps"
+        name="staff"
+        defaultValue={4}
+        min={1}
+        max={20}
+      />
     </FormDialog>
   );
 }

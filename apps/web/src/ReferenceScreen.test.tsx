@@ -78,17 +78,47 @@ test("refuses a shift that ends before it starts, without calling the API", asyn
   expect(server).toHaveBeenCalledTimes(2);
 });
 
+test("the day editor copies another day, empties the day and counts the week", async () => {
+  render(<ReferenceScreen />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Modifier Sam, mardi/ }));
+  const dialog = within(screen.getByRole("dialog"));
+  const total = () => dialog.getByText(/^Journée/).parentElement?.textContent;
+  expect(total()).toBe("Journée reposSemaine A 4 h sur 8 h");
+  fireEvent.click(dialog.getByRole("button", { name: "Comme lundi : 8h30 – 12h30" }));
+  expect(total()).toBe("Journée 4 hSemaine A 8 h sur 8 h");
+  fireEvent.click(dialog.getByRole("button", { name: "Jour de repos" }));
+  expect(dialog.getAllByRole("button", { name: "Ajouter une vacation" })).toHaveLength(2);
+  expect(total()).toBe("Journée reposSemaine A 4 h sur 8 h");
+});
+
+test("an afternoon alone stays in the afternoon, and a long morning pushes it later", async () => {
+  render(<ReferenceScreen />);
+  await screen.findByRole("button", { name: /^Modifier Sam, lundi/ });
+  fireEvent.click(screen.getByRole("radio", { name: "Semaine B" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Modifier Sam, mardi/ }));
+  const morning = within(screen.getByRole("group", { name: "Matin" }));
+  const afternoon = within(screen.getByRole("group", { name: "Après-midi" }));
+  const value = (label: string) => (afternoon.getByLabelText(label) as HTMLSelectElement).value;
+  expect(value("Début")).toBe("14:00");
+
+  fireEvent.click(afternoon.getByRole("button", { name: "Retirer" }));
+  fireEvent.click(morning.getByRole("button", { name: "Ajouter une vacation" }));
+  fireEvent.change(morning.getByLabelText("Fin"), { target: { value: "16:30" } });
+  fireEvent.click(afternoon.getByRole("button", { name: "Ajouter une vacation" }));
+  expect([value("Début"), value("Fin")]).toEqual(["17:30", "19:30"]);
+});
+
 test("keeps the editor open when saving fails", async () => {
   render(<ReferenceScreen />);
   fireEvent.click(await screen.findByRole("button", { name: /^Modifier Sam, lundi/ }));
   server.mockResolvedValueOnce(new Response(null, { status: 500 }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
-  expect((await dialog.findByRole("alert")).textContent).toMatch(/a échoué/);
+  expect((await dialog.findByRole("alert")).textContent).toMatch(/pas enregistré/);
 });
 
 test("says so when the schedule cannot be loaded", async () => {
   server.mockResolvedValue(new Response(null, { status: 500 }));
   render(<ReferenceScreen />);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/Impossible de charger/);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Impossible d'afficher/);
 });

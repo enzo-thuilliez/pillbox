@@ -7,19 +7,14 @@ import {
   type Week,
   type WeekSchedule,
 } from "@pillbox/schema";
-import { addDays } from "./dates";
+import { DayView } from "./DayView";
+import { addDays, today } from "./dates";
 import { DAY_LABELS, ROLE_LABELS } from "./labels";
-import {
-  contractHours,
-  formatHours,
-  formatShift,
-  formatShifts,
-  sameShifts,
-  splitDay,
-  weekHours,
-} from "./shifts";
+import { contractHours, formatHours, formatShifts, sameShifts, weekHours } from "./shifts";
+import { Halves } from "./ui/Shift";
+import { useNarrow } from "./ui/useNarrow";
 
-interface Props {
+export interface ScheduleProps {
   employees: Employee[];
   schedule: WeekSchedule;
   week: Week;
@@ -35,9 +30,51 @@ interface Props {
   onEdit?: (employee: Employee, day: Day) => void;
 }
 
-export function ScheduleTable(props: Props) {
-  const { employees, schedule, week, monday, before, onEdit } = props;
-  const { closedDays = [], absentDays = {}, absentHours = {}, extraHours = {} } = props;
+/** The whole week side by side, or one day at a time on a phone. */
+export function ScheduleTable(props: ScheduleProps) {
+  if (!useNarrow()) return <WeekTable {...props} />;
+  return (
+    <>
+      <DayView {...props} />
+      {/* Paper always gets the whole week. */}
+      <div className="print-only">
+        <WeekTable {...props} />
+      </div>
+    </>
+  );
+}
+
+/** What one person does on one day. */
+export function dayOf(props: ScheduleProps, id: string, day: Day) {
+  const shifts = props.schedule[id]?.[day] ?? [];
+  const previous = props.before?.[id]?.[day] ?? [];
+  const closed = props.closedDays?.includes(day) ?? false;
+  const absent = props.absentDays?.[id]?.includes(day) ?? false;
+  return {
+    shifts,
+    previous,
+    closed,
+    absent,
+    away: props.absentHours?.[id]?.filter((hours) => hours.day === day) ?? [],
+    changed: props.before !== undefined && !closed && !absent && !sameShifts(previous, shifts),
+  };
+}
+
+/**
+ * The contract to compare with. None when closed days, absences or accepted hours change what is
+ * due this week.
+ */
+export function contractOf(props: ScheduleProps, employee: Employee): number | undefined {
+  const { closedDays = [], absentDays, absentHours, extraHours, week } = props;
+  const { id } = employee;
+  return closedDays.length > 0 || absentDays?.[id] || absentHours?.[id] || extraHours?.[id]
+    ? undefined
+    : contractHours(employee, week);
+}
+
+function WeekTable(props: ScheduleProps) {
+  const { employees, schedule, monday, onEdit } = props;
+  const now = today();
   return (
     <div className="table-scroll">
       <table>
@@ -45,7 +82,11 @@ export function ScheduleTable(props: Props) {
           <tr>
             <th scope="col">Employé</th>
             {daySchema.options.map((day, index) => (
-              <th key={day} scope="col">
+              <th
+                key={day}
+                scope="col"
+                className={monday && addDays(monday, index) === now ? "today" : undefined}
+              >
                 {DAY_LABELS[day]}
                 {monday && ` ${Number(addDays(monday, index).slice(8))}`}
                 <span className="halves" aria-hidden="true">
@@ -58,46 +99,36 @@ export function ScheduleTable(props: Props) {
           </tr>
         </thead>
         <tbody>
-          {employees.map((employee) => (
-            <tr key={employee.id}>
+          {employees.map((employee, row) => (
+            <tr
+              key={employee.id}
+              className={employee.role}
+              style={{ "--row": row } as React.CSSProperties}
+            >
               <th scope="row">
                 {employee.name}
                 <span className={`role ${employee.role}`}>{ROLE_LABELS[employee.role]}</span>
               </th>
               {daySchema.options.map((day) => {
-                const shifts = schedule[employee.id]?.[day] ?? [];
-                if (closedDays.includes(day)) {
+                const { shifts, previous, closed, absent, away, changed } = dayOf(
+                  props,
+                  employee.id,
+                  day,
+                );
+                if (closed || absent) {
                   return (
                     <td key={day} className="absent">
-                      Fermé
-                    </td>
-                  );
-                }
-                if (absentDays[employee.id]?.includes(day)) {
-                  return (
-                    <td key={day} className="absent">
-                      Absent·e
+                      {closed ? "Fermé" : "Absent·e"}
                     </td>
                   );
                 }
                 if (onEdit) {
-                  const label = `Modifier ${employee.name}, ${DAY_LABELS[day].toLowerCase()}`;
                   return (
                     <td key={day}>
-                      <button
-                        type="button"
-                        className="day"
-                        aria-label={`${label} : ${formatShifts(shifts)}`}
-                        onClick={() => onEdit(employee, day)}
-                      >
-                        <Halves shifts={shifts} />
-                      </button>
+                      <EditDay employee={employee} day={day} shifts={shifts} onEdit={onEdit} />
                     </td>
                   );
                 }
-                const previous = before?.[employee.id]?.[day] ?? [];
-                const away = absentHours[employee.id]?.filter((hours) => hours.day === day) ?? [];
-                const changed = before !== undefined && !sameShifts(previous, shifts);
                 return (
                   <td key={day} className={changed ? "changed" : undefined}>
                     <div className="day">
@@ -109,16 +140,8 @@ export function ScheduleTable(props: Props) {
                 );
               })}
               <Total
-                worked={weekHours(schedule, employee.id, absentDays[employee.id])}
-                // Closed days, absences and accepted hours change what is due this week: there is nothing to compare with.
-                contract={
-                  closedDays.length > 0 ||
-                  absentDays[employee.id] ||
-                  absentHours[employee.id] ||
-                  extraHours[employee.id]
-                    ? undefined
-                    : contractHours(employee, week)
-                }
+                worked={weekHours(schedule, employee.id, props.absentDays?.[employee.id])}
+                contract={contractOf(props, employee)}
               />
             </tr>
           ))}
@@ -128,17 +151,24 @@ export function ScheduleTable(props: Props) {
   );
 }
 
-function Halves({ shifts }: { shifts: Shift[] }) {
-  const [morning, afternoon] = splitDay(shifts);
-  // A few hours away can cut a day into three.
-  const rest = shifts.slice(2);
+interface EditDayProps {
+  employee: Employee;
+  day: Day;
+  shifts: Shift[];
+  onEdit: (employee: Employee, day: Day) => void;
+}
+
+export function EditDay({ employee, day, shifts, onEdit }: EditDayProps) {
+  const label = `Modifier ${employee.name}, ${DAY_LABELS[day].toLowerCase()}`;
   return (
-    <>
-      <span className={morning && "shift"}>{morning && formatShift(morning)}</span>
-      <span className={afternoon && "shift"}>
-        {afternoon && [afternoon, ...rest].map(formatShift).join(", ")}
-      </span>
-    </>
+    <button
+      type="button"
+      className="day"
+      aria-label={`${label} : ${formatShifts(shifts)}`}
+      onClick={() => onEdit(employee, day)}
+    >
+      <Halves shifts={shifts} />
+    </button>
   );
 }
 

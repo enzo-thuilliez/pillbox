@@ -6,10 +6,19 @@ import {
   type Week,
   weekSchema,
 } from "@pillbox/schema";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getEmployees, getSchedule, putDay } from "./api";
+import { failureDetail, reportFailure } from "./failures";
+import { DAY_LABELS } from "./labels";
 import { ScheduleTable } from "./ScheduleTable";
 import { ShiftEditor } from "./ShiftEditor";
+import { Mark } from "./ui/Capsule";
+import { Choice } from "./ui/Choice";
+import { Empty } from "./ui/Empty";
+import { Icon } from "./ui/Icon";
+import { Problem } from "./ui/Problem";
+import { toast } from "./ui/toast";
+import { Loading } from "./ui/Waiting";
 
 interface Data {
   employees: Employee[];
@@ -23,15 +32,15 @@ export function ReferenceScreen() {
   const [week, setWeek] = useState<Week>("A");
   const [editing, setEditing] = useState<{ employee: Employee; day: Day }>();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(undefined);
     Promise.all([getEmployees(), getSchedule()])
       .then(([employees, schedule]) =>
         setData({ employees: employees.filter((employee) => employee.active), schedule }),
       )
-      .catch(() =>
-        setError("Impossible de charger le planning. Rechargez la page pour réessayer."),
-      );
+      .catch((cause) => setError(failureDetail(cause)));
   }, []);
+  useEffect(load, [load]);
 
   async function save(employee: Employee, day: Day, shifts: Shift[]) {
     const saved = await putDay(week, employee.id, day, shifts);
@@ -42,6 +51,7 @@ export function ReferenceScreen() {
       return { ...current, schedule };
     });
     setEditing(undefined);
+    toast.done(`${DAY_LABELS[day]} de ${employee.name}, semaine ${week} : c'est enregistré.`);
   }
 
   async function exportExcel({ employees, schedule }: Data) {
@@ -49,8 +59,9 @@ export function ReferenceScreen() {
       // Loaded on demand: most visits do not export.
       const { downloadSchedule } = await import("./excel");
       await downloadSchedule(employees, schedule);
-    } catch {
-      setError("L'export Excel a échoué. Réessayez.");
+      toast.done("Le fichier Excel est téléchargé.");
+    } catch (cause) {
+      reportFailure("Le fichier Excel n'a pas pu être créé.", cause);
     }
   }
 
@@ -58,41 +69,62 @@ export function ReferenceScreen() {
     <>
       <header>
         <h1>Planning de référence</h1>
-        <fieldset className="weeks">
-          <legend className="visually-hidden">Semaine du cycle</legend>
-          {weekSchema.options.map((option) => (
-            <label key={option}>
-              <input
-                type="radio"
-                name="week"
-                checked={week === option}
-                onChange={() => setWeek(option)}
-              />
-              Semaine {option}
-            </label>
-          ))}
-        </fieldset>
+        <Choice
+          legend="Semaine du cycle"
+          hideLegend
+          look="switch"
+          className="weeks"
+          name="week"
+          options={weekSchema.options.map((option) => ({
+            value: option,
+            label: `Semaine ${option}`,
+          }))}
+          value={week}
+          onChange={setWeek}
+        />
         <button type="button" disabled={!data} onClick={() => data && exportExcel(data)}>
+          <Icon name="download" />
           Exporter en Excel
         </button>
       </header>
+      <div className="explain">
+        <Mark size={40} />
+        <p>
+          <strong>La semaine type de chacun·e.</strong> Les semaines A et B se suivent toute l'année
+          : chaque nouvelle semaine part de ce modèle. Cliquez sur un jour pour changer ses
+          horaires.
+        </p>
+      </div>
 
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p>Chargement du planning…</p>}
-      {data?.employees.length === 0 && <p>Aucun employé actif pour le moment.</p>}
+      {error && <Problem title="Impossible d'afficher le planning" detail={error} onRetry={load} />}
+      {!data && !error && <Loading label="Chargement du planning…" />}
+      {data?.employees.length === 0 && (
+        <Empty
+          title="Personne à planifier pour le moment"
+          detail="Ajoutez d'abord les personnes de l'équipe. Vous remplirez ensuite leurs horaires ici."
+        >
+          <a className="button" href="#equipe">
+            <Icon name="team" />
+            Aller à l'équipe
+          </a>
+        </Empty>
+      )}
       {data && data.employees.length > 0 && (
-        <ScheduleTable
-          employees={data.employees}
-          schedule={data.schedule[week]}
-          week={week}
-          onEdit={(employee, day) => setEditing({ employee, day })}
-        />
+        // Not a key: the table would lose how far it is scrolled on a phone.
+        <div className={`reference-week week-${week}`}>
+          <ScheduleTable
+            employees={data.employees}
+            schedule={data.schedule[week]}
+            week={week}
+            onEdit={(employee, day) => setEditing({ employee, day })}
+          />
+        </div>
       )}
       {data && editing && (
         <ShiftEditor
           {...editing}
           week={week}
-          shifts={data.schedule[week][editing.employee.id]?.[editing.day] ?? []}
+          schedule={data.schedule[week]}
           onSave={(shifts) => save(editing.employee, editing.day, shifts)}
           onClose={() => setEditing(undefined)}
         />

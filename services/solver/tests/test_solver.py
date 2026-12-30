@@ -112,6 +112,20 @@ def changes_of(employee_id: str, schedule: WeekSchedule) -> int:
     )
 
 
+def days_changed(request: SolveRequest, schedule: WeekSchedule) -> int:
+    """Days that differ from the reference, for all employees. Days away do not count."""
+    return sum(
+        any(
+            is_covered(request.reference[employee.id].get(day, []), slot)
+            != is_covered(schedule[employee.id][day], slot)
+            for slot in open_slots(day)
+            if not is_away(employee, day, slot)
+        )
+        for employee in request.employees
+        for day in Day
+    )
+
+
 def longest_day(schedule: WeekSchedule, employee_id: str) -> int:
     week = schedule[employee_id]
     return max(sum(is_covered(week[day], slot) for slot in open_slots(day)) for day in Day)
@@ -124,15 +138,41 @@ def test_each_objective_gives_its_own_trade_off() -> None:
         response = solve(request)
         schedule = schedule_of(response)
         assert_hard_constraints(request, schedule)
-        options[objective] = response.changed_slots, schedule
+        options[objective] = days_changed(request, schedule), schedule
 
     team = [employee.id for employee in GOLDEN.employees if employee.id != "E4"]
     fewest, shared, even = (options[objective] for objective in Objective)
     assert fewest[0] <= min(shared[0], even[0])
-    # Not compared with `fewest`: schedules where one person has 4 or 6 changes cost it the same,
-    # so it may return either. Sharing the changes always gets down to 4.
+    # Fewer days means more changes for the same person: sharing them gets down to 4.
     assert max(changes_of(e, shared[1]) for e in team) <= 4
     assert sum(longest_day(even[1], e) for e in team) < sum(longest_day(fewest[1], e) for e in team)
+
+
+def test_fewest_changes_does_not_change_a_day_to_meet_a_preference() -> None:
+    # Preferences weigh more than a few half-hours: `fewest_changes` used to move whole days here
+    # when `shared_changes` moved none (#99).
+    evening = {"type": "not_after", "time": "18:00", "priority": "high"}
+    rules = [
+        {"id": "R98", "employee_id": "E6", "days": ["wednesday", "thursday"], **evening},
+        {"id": "R99", "employee_id": "E5", "days": ["friday"], **evening},
+    ]
+    request = changed(rules=rules, objective=Objective.FEWEST_CHANGES)
+    response = solve(request)
+    assert days_changed(request, schedule_of(response)) == 0
+    assert {unmet.rule_id for unmet in response.unmet_preferences} == {"R98", "R99"}
+
+
+def test_fewest_changes_meets_a_preference_when_it_costs_no_extra_day() -> None:
+    # Someone has to cover for E4, and E5 could do it by coming in the afternoon only.
+    rule = {"id": "R99", "employee_id": "E5", "type": "must_be_present", "priority": "high"}
+    request = with_absence(
+        "E4", Day.WEDNESDAY, rules=[{**rule, "days": ["wednesday"], "moment": "morning"}]
+    )
+    response = solve(request)
+    schedule = schedule_of(response)
+    assert_hard_constraints(request, schedule)
+    assert days_changed(request, schedule) == 1
+    assert response.unmet_preferences == []
 
 
 def test_a_second_solve_stays_close_to_the_current_schedule() -> None:

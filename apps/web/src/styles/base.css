@@ -1,0 +1,308 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: var(--text);
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--display);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(1.35rem, 1rem + 1.4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* Every action is a capsule; the main one of a screen is the colour of the cross. */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.2rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--surface);
+  font: 600 0.95rem var(--text);
+  cursor: pointer;
+  transition:
+    transform var(--quick) var(--glide),
+    background-color var(--quick),
+    border-color var(--quick);
+}
+
+@media (hover: hover) {
+  button:not(:disabled):hover {
+    border-color: var(--cross);
+    transform: translateY(-1px);
+  }
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+button.primary {
+  padding-inline: 1.6rem;
+  border-color: var(--led);
+  color: var(--on-led);
+  background: var(--led);
+}
+
+button.primary:not(:disabled):hover {
+  border-color: var(--led-bright);
+  background: var(--led-bright);
+}
+
+button.danger {
+  border-color: var(--alert);
+  color: var(--alert);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: none;
+}
+
+button.small {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.85rem;
+}
+
+/* A round target for an icon alone; its name goes in aria-label. */
+button.icon-only {
+  width: 2.75rem;
+  padding: 0;
+}
+
+select,
+textarea,
+input:not([type="radio"], [type="checkbox"]) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-s);
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+  /* Below 16px, phones zoom on the field. */
+  font-size: 1rem;
+  transition: border-color var(--quick);
+}
+
+:is(select, textarea, input):focus-visible {
+  border-color: var(--cross);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+input:is([type="radio"], [type="checkbox"]) {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--cross);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cross);
+  outline-offset: 2px;
+}
+
+[role="alert"] {
+  color: var(--alert);
+}
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.panel {
+  margin-bottom: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--surface);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.stacked {
+  display: grid;
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.12rem 0.6rem;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge.mandatory {
+  color: var(--cross);
+  background: var(--cross-soft);
+}
+
+dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--round-l);
+  color: inherit;
+  background: var(--surface);
+  box-shadow: var(--shadow-high);
+}
+
+dialog[open] {
+  animation: dialog-in var(--calm) var(--glide);
+}
+
+dialog::backdrop {
+  background: rgb(4 14 9 / 62%);
+  animation: fade-in var(--calm);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.97);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (width < 40rem) {
+  /* Within reach of the thumb. */
+  dialog {
+    width: 100vw;
+    max-width: none;
+    margin-bottom: 0;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}
+
+dialog fieldset {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.85rem 0.85rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    /* Not `none`: an animation that never ends would leave its element in its first state. */
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

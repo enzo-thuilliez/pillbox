@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RulesScreen } from "./RulesScreen";
 import { describeConflict, describeRule } from "./rules";
+import { Toaster } from "./ui/Toaster";
 
 const person = (id: string, name: string, active = true): Employee => ({
   id,
@@ -92,11 +93,12 @@ test("adds a rule with only the parameter of its type", async () => {
   await screen.findByText(sentence);
   expect(screen.queryByText("Max")).toBeNull();
   click("Ajouter une règle pour Lou");
-  fireEvent.change(screen.getByLabelText("Règle"), { target: { value: "max_daily_hours" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Maximum d'heures par jour" }));
   fireEvent.change(screen.getByLabelText("Heures par jour"), { target: { value: "6.5" } });
   fireEvent.click(screen.getByLabelText("Jeudi"));
+  expect(screen.getByText("« Au plus 6,5 h par jour, jeudi »")).toBeDefined();
   click("Enregistrer");
-  const lou = within(screen.getByRole("region", { name: "Lou" }));
+  const lou = within(await screen.findByRole("region", { name: "Lou" }));
   await lou.findByText("Au plus 6,5 h par jour, jeudi");
   expect(sent).toEqual([
     {
@@ -116,7 +118,12 @@ test("adds a rule with only the parameter of its type", async () => {
 });
 
 test("switches a rule off, edits it without switching it back on, deletes it", async () => {
-  render(<RulesScreen />);
+  render(
+    <>
+      <RulesScreen />
+      <Toaster />
+    </>,
+  );
   await screen.findByText(sentence);
   click(`Désactiver : ${sentence}`);
   await screen.findByText("Désactivée");
@@ -128,14 +135,13 @@ test("switches a rule off, edits it without switching it back on, deletes it", a
   await screen.findByText(edited);
   expect(screen.getByText("Désactivée")).toBeDefined();
 
-  const confirm = vi.fn(() => false);
-  vi.stubGlobal("confirm", confirm);
   click(`Supprimer : ${edited}`);
-  expect(sent.at(-1)?.method).toBe("PUT");
-  confirm.mockReturnValue(true);
-  click(`Supprimer : ${edited}`);
-  await vi.waitFor(() => expect(screen.queryByText(edited)).toBeNull());
-  expect(sent.at(-1)).toMatchObject({ method: "DELETE", url: "/api/rules/R1" });
+  await vi.waitFor(() => expect(sent.at(-1)?.method).toBe("DELETE"));
+  // No question before, a way back after.
+  fireEvent.click(await screen.findByRole("button", { name: "Annuler la suppression" }));
+  await screen.findByText("La règle est de retour.");
+  expect(sent.at(-1)).toMatchObject({ method: "POST", body: { time: "17:30", active: false } });
+  expect(screen.getByRole("button", { name: `Modifier : ${edited}` })).toBeDefined();
 });
 
 test("warns about a contradictory rule, saves it if asked again, then keeps the warning", async () => {
@@ -145,7 +151,7 @@ test("warns about a contradictory rule, saves it if asked again, then keeps the 
   expect(screen.queryByRole("region", { name: "Règles contradictoires" })).toBeNull();
 
   click("Ajouter une règle pour Sam");
-  fireEvent.change(screen.getByLabelText("Règle"), { target: { value: "day_off" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Jour de repos" }));
   fireEvent.click(screen.getByLabelText("Lundi"));
   click("Enregistrer");
   const issue = "Sam doit être là lundi, mais ses autres règles l'empêchent de travailler";
@@ -161,6 +167,45 @@ test("warns about a contradictory rule, saves it if asked again, then keeps the 
   await vi.waitFor(() =>
     expect(screen.queryByRole("region", { name: "Règles contradictoires" })).toBeNull(),
   );
+});
+
+test("filters the rules, and a contradiction leads to its person", async () => {
+  rules = [
+    late,
+    { ...present, id: "R2" },
+    { ...present, id: "R3", type: "unavailable", moment: "all_day" },
+    { ...late, id: "R4", employee_id: "E2", active: false },
+  ];
+  render(<RulesScreen />);
+  const filter = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+  const shown = () =>
+    screen.getAllByRole("region").flatMap((region) => region.getAttribute("aria-label") ?? []);
+  await screen.findByRole("radio", { name: "Toutes 4" });
+  filter("Désactivées 1");
+  expect(shown()).toEqual(["Règles contradictoires", "Lou"]);
+  filter("Préférences 1");
+  expect(shown()).toEqual(["Règles contradictoires", "Sam"]);
+  const sam = within(screen.getByRole("region", { name: "Sam" }));
+  expect(sam.getAllByRole("listitem")).toHaveLength(1);
+
+  filter("Désactivées 1");
+  click("Voir les règles de Sam");
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Sam" }));
+});
+
+test("a switch that the server refuses goes back", async () => {
+  render(
+    <>
+      <RulesScreen />
+      <Toaster />
+    </>,
+  );
+  await screen.findByText(sentence);
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }));
+  click(`Désactiver : ${sentence}`);
+  expect(screen.getByRole("button", { name: `Réactiver : ${sentence}` })).toBeDefined();
+  await screen.findByText("La règle n'a pas changé.");
+  expect(screen.getByRole("button", { name: `Désactiver : ${sentence}` })).toBeDefined();
 });
 
 test("conflicts read as plain French", () => {

@@ -1,0 +1,62 @@
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.panel p {
+  margin: 0 0 0.75rem;
+}
+
+.panel ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.panel li button {
+  min-height: 2.25rem;
+  margin-left: 0.75rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.options {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.option .row {
+  margin-top: auto;
+}
+
+.option .reasons {
+  margin-top: 0;
+  font-size: 0.9rem;
+}
+
+.option .why {
+  display: block;
+  color: var(--muted);
+}
+
+.option.selected {
+  border-color: var(--cross);
+  box-shadow: inset 0 0 0 1px var(--cross);
+}
+
+.panel .reasons {
+  padding-left: 1.25rem;
+  list-style: disc;
+}

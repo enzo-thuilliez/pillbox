@@ -11,13 +11,13 @@
   view-transition-name: topbar;
 }
 
-/* A honey thread, the edge of the comb. */
+/* The edge of the lit sign. */
 .topbar::after {
   content: "";
   position: absolute;
   inset: 100% 0 auto;
   height: 3px;
-  background: var(--honey);
+  background: var(--led);
 }
 
 .brand {
@@ -25,27 +25,23 @@
   align-items: center;
   gap: 0.6rem;
   color: inherit;
-  font: 700 1.35rem var(--display);
+  font: 700 1.1rem var(--display);
   letter-spacing: -0.01em;
   text-decoration: none;
 }
 
-.topbar .cell-side.on {
-  --side: #4cc78a;
-}
-
 @media (hover: hover) {
-  .brand:hover .week-cell {
-    rotate: 60deg;
+  .brand:hover .mark {
+    rotate: 180deg;
   }
 }
 
-.brand .week-cell {
+.brand .mark {
   transition: rotate 500ms var(--spring);
 }
 
 .topbar :focus-visible {
-  outline-color: var(--honey);
+  outline-color: var(--led);
 }
 
 nav {
@@ -60,8 +56,7 @@ nav a {
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0 1.35rem;
-  border-radius: 1.375rem;
-  corner-shape: bevel;
+  border-radius: 999px;
   color: var(--on-night-muted);
   font-weight: 600;
   text-decoration: none;
@@ -77,13 +72,13 @@ nav a:hover {
 }
 
 nav [aria-current] {
-  color: var(--on-honey);
-  background: var(--honey);
+  color: var(--on-led);
+  background: var(--led);
 }
 
 nav [aria-current]:hover {
-  color: var(--on-honey);
-  background: var(--honey-bright);
+  color: var(--on-led);
+  background: var(--led-bright);
 }
 
 nav .short {
@@ -112,8 +107,8 @@ main > header h1 {
   position: relative;
   margin-top: 3px;
   padding: 0.6rem 1.5rem;
-  color: var(--honey-ink);
-  background: var(--honey-soft);
+  color: var(--eosin);
+  background: var(--eosin-soft);
   text-align: center;
 }
 
@@ -152,7 +147,7 @@ main > header h1 {
     gap: 0;
     margin: 0;
     padding: 0.4rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom));
-    border-top: 3px solid var(--honey);
+    border-top: 3px solid var(--led);
     background: var(--night);
   }
 

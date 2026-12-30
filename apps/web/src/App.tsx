@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { isDemo } from "./demo";
-import { HiveBackground } from "./hive/HiveBackground";
-import { Icon, type IconName } from "./hive/Icon";
-import { FULL_WEEK, WeekCell } from "./hive/WeekCell";
 import { ReferenceScreen } from "./ReferenceScreen";
 import { RulesScreen } from "./RulesScreen";
 import { TeamScreen } from "./TeamScreen";
+import { Background } from "./ui/Background";
+import { Mark } from "./ui/Capsule";
+import { Icon, type IconName } from "./ui/Icon";
 import { WeekScreen } from "./WeekScreen";
 
 interface Screen {
@@ -45,10 +45,10 @@ export function App() {
   const current = SCREENS.find((screen) => screen.hash === hash) ?? SCREENS[0];
   return (
     <>
-      <HiveBackground />
+      <Background />
       <div className="topbar">
         <a className="brand" href="#semaine" aria-label="pillbox, retour à la semaine">
-          <WeekCell sides={FULL_WEEK} size={38} />
+          <Mark />
           <span>pillbox</span>
         </a>
         <nav aria-label="Écrans">

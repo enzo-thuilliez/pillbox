@@ -25,13 +25,13 @@ h3 {
 }
 
 h1 {
-  font-size: clamp(1.6rem, 1.1rem + 2vw, 2.5rem);
+  font-size: clamp(1.35rem, 1rem + 1.4vw, 2rem);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 1.2rem;
+  font-size: 1.05rem;
   font-weight: 650;
 }
 
@@ -40,7 +40,7 @@ p {
   text-wrap: pretty;
 }
 
-/* Cut corners for every action; the main one of a screen is a full hexagon. */
+/* Every action is a capsule; the main one of a screen is the colour of the cross. */
 button,
 .button {
   display: inline-flex;
@@ -48,10 +48,9 @@ button,
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0.5rem 1.1rem;
+  padding: 0.5rem 1.2rem;
   border: 1.5px solid var(--line);
-  border-radius: 10px;
-  corner-shape: bevel;
+  border-radius: 999px;
   color: var(--ink);
   background: var(--surface);
   font: 600 0.95rem var(--text);
@@ -64,7 +63,7 @@ button,
 
 @media (hover: hover) {
   button:not(:disabled):hover {
-    border-color: var(--leaf);
+    border-color: var(--cross);
     transform: translateY(-1px);
   }
 }
@@ -80,15 +79,14 @@ button:disabled {
 
 button.primary {
   padding-inline: 1.6rem;
-  border-radius: 1.375rem;
-  border-color: var(--honey);
-  color: var(--on-honey);
-  background: var(--honey);
+  border-color: var(--led);
+  color: var(--on-led);
+  background: var(--led);
 }
 
 button.primary:not(:disabled):hover {
-  border-color: var(--honey-bright);
-  background: var(--honey-bright);
+  border-color: var(--led-bright);
+  background: var(--led-bright);
 }
 
 button.danger {
@@ -104,7 +102,6 @@ button.quiet {
 button.small {
   min-height: 2.25rem;
   padding: 0.3rem 0.85rem;
-  border-radius: 8px;
   font-size: 0.85rem;
 }
 
@@ -121,8 +118,7 @@ input:not([type="radio"], [type="checkbox"]) {
   min-height: 2.75rem;
   padding: 0.55rem 0.85rem;
   border: 1.5px solid var(--line);
-  border-radius: var(--cut-s);
-  corner-shape: bevel;
+  border-radius: var(--round-s);
   color: inherit;
   background: var(--surface);
   font: inherit;
@@ -132,7 +128,7 @@ input:not([type="radio"], [type="checkbox"]) {
 }
 
 :is(select, textarea, input):focus-visible {
-  border-color: var(--leaf);
+  border-color: var(--cross);
 }
 
 ::placeholder {
@@ -144,11 +140,11 @@ input:is([type="radio"], [type="checkbox"]) {
   width: 1.2rem;
   height: 1.2rem;
   margin: 0;
-  accent-color: var(--leaf);
+  accent-color: var(--cross);
 }
 
 :focus-visible {
-  outline: 3px solid var(--leaf);
+  outline: 3px solid var(--cross);
   outline-offset: 2px;
 }
 
@@ -177,8 +173,7 @@ input:is([type="radio"], [type="checkbox"]) {
   margin-bottom: 1.25rem;
   padding: 1.25rem 1.5rem;
   border: 1.5px solid var(--line);
-  border-radius: var(--cut-l);
-  corner-shape: bevel;
+  border-radius: var(--round-l);
   background: var(--surface);
 }
 
@@ -214,8 +209,7 @@ input:is([type="radio"], [type="checkbox"]) {
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.12rem 0.6rem;
-  border-radius: 6px;
-  corner-shape: bevel;
+  border-radius: 999px;
   color: var(--muted);
   background: var(--surface-2);
   font-size: 0.78rem;
@@ -224,8 +218,8 @@ input:is([type="radio"], [type="checkbox"]) {
 }
 
 .badge.mandatory {
-  color: var(--leaf);
-  background: var(--leaf-soft);
+  color: var(--cross);
+  background: var(--cross-soft);
 }
 
 dialog {
@@ -234,9 +228,7 @@ dialog {
   padding: 1.5rem;
   overflow-y: auto;
   border: 0;
-  border-top: 6px solid var(--honey);
-  border-radius: var(--cut-l);
-  corner-shape: bevel;
+  border-radius: var(--round-l);
   color: inherit;
   background: var(--surface);
   box-shadow: var(--shadow-high);
@@ -284,8 +276,7 @@ dialog fieldset {
   margin: 0;
   padding: 0.5rem 0.85rem 0.85rem;
   border: 1.5px solid var(--line);
-  border-radius: var(--cut);
-  corner-shape: bevel;
+  border-radius: var(--round);
 }
 
 .actions {

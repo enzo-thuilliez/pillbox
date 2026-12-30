@@ -198,17 +198,19 @@ ones, supersede them instead.
   now exist in two places. `conflicts.json` is checked by the tests of both sides, so they cannot
   drift unnoticed on those cases. No warning does not mean that a schedule exists.
 
-## ADR-019: The interface has its own shapes, in plain CSS
+## ADR-019: The interface borrows from the pharmacy, in plain CSS
 
 - **Status:** accepted (2026-12-30)
 - **Context:** The interface looked like any admin page. Component libraries (HeroUI, shadcn/ui)
   bring a finished look, which many products share, along with Tailwind and a layer of behaviour
   the app does not need: it has four screens and a few forms, and native `<dialog>` already works.
-- **Decision:** One shape carries the identity. A hexagon has six sides and the pharmacy opens six
-  days: one cell is one week, one side is one day. It is the logo, a person's avatar and the
-  loading animation. Colours, corners and movement are tokens in `styles/tokens.css`. Animations
-  use CSS and view transitions, and the background is one canvas at 30 images per second at most. The only
-  new dependencies are two fonts, served by the app.
+- **Decision:** The identity comes from the trade and from the name. A pill box holds days split
+  into morning and afternoon, which is what a schedule is: a half-day is a compartment, a shift is
+  a capsule. Waiting is the green cross of LEDs that every French pharmacy has over its door.
+  Colours are those of the dispensary: cross green, methylene blue, iodine and gentian violet for
+  the roles, and eosin, a stain that reveals, for what changes. They are tokens in
+  `styles/tokens.css`. Animations use CSS and view transitions, and the background is one canvas at
+  30 images per second at most. The only new dependencies are three fonts, served by the app.
 - **Consequences:** The app keeps a small bundle and a look of its own, and we write our own
-  components. Cut corners need `corner-shape`: browsers without it show rounded corners. Nothing
-  moves when the system asks for less motion, and the background stops when the tab is hidden.
+  components. Nothing moves when the system asks for less motion, and the background stops when the
+  tab is hidden.

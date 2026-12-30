@@ -3,8 +3,7 @@
   position: relative;
   overflow-x: auto;
   border: 1.5px solid var(--line);
-  border-radius: var(--cut-l);
-  corner-shape: bevel;
+  border-radius: var(--round-l);
   background: var(--surface);
 }
 
@@ -44,6 +43,7 @@ td {
   border-left: 1px solid var(--line);
 }
 
+/* A day is two compartments of the pill organiser, and a shift is the capsule in one. */
 .halves,
 .day {
   display: grid;
@@ -68,16 +68,25 @@ td {
 }
 
 button.day:not(:disabled):hover {
-  background: var(--honey-soft);
+  background: var(--eosin-soft);
   transform: none;
 }
 
-.shift {
+.day > span {
+  display: grid;
+  align-items: center;
+  min-height: 2.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 2px 4px rgb(3 23 13 / 7%);
+}
+
+.day > .shift {
   padding: 0.35rem 0.1rem;
-  border-radius: 7px;
-  corner-shape: bevel;
-  color: var(--leaf);
-  background: var(--leaf-soft);
+  border-radius: 999px;
+  color: var(--role);
+  background: var(--role-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--role) 32%, transparent);
   font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
@@ -109,7 +118,7 @@ button.day:not(:disabled):hover {
 
 .total {
   padding: 0 0.75rem;
-  font: 700 0.95rem var(--display);
+  font: 700 0.85rem var(--display);
   text-align: center;
   white-space: nowrap;
 }
@@ -125,12 +134,12 @@ button.day:not(:disabled):hover {
 
 .absent {
   color: var(--muted);
-  background: repeating-linear-gradient(-60deg, var(--surface-2) 0 7px, var(--surface) 7px 14px);
+  background: repeating-linear-gradient(-45deg, var(--surface-2) 0 7px, var(--surface) 7px 14px);
   text-align: center;
 }
 
 .changed {
-  background: var(--honey-soft);
+  background: var(--eosin-soft);
 }
 
 .changed .day {

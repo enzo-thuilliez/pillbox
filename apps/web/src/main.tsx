@@ -1,11 +1,12 @@
+import "@fontsource-variable/doto";
 import "@fontsource-variable/onest";
-import "@fontsource-variable/oxanium";
+import "@fontsource-variable/unbounded";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles/tokens.css";
 import "./styles/base.css";
-import "./styles/hive.css";
+import "./styles/brand.css";
 import "./styles/shell.css";
 import "./styles/schedule.css";
 import "./styles/screens.css";

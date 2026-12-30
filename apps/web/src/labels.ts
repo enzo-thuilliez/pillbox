@@ -43,6 +43,13 @@ export const OBJECTIVE_LABELS: Record<Objective, string> = {
   even_days: "Journées moins longues",
 };
 
+/** What each option favours, and at what price. */
+export const OBJECTIVE_HINTS: Record<Objective, string> = {
+  fewest_changes: "Modifie le moins de journées possible, quitte à écarter des préférences.",
+  shared_changes: "Limite les heures modifiées par personne, quitte à toucher plus de journées.",
+  even_days: "Raccourcit les plus longues journées, au prix de plus de changements.",
+};
+
 export const RULE_LABELS: Record<Rule["type"], string> = {
   unavailable: "Indisponible",
   not_after: "Pas après une heure",
